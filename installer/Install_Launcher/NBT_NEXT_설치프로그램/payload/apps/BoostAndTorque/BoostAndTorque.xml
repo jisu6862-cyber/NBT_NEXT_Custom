@@ -1,0 +1,483 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pluginApps>
+  <pluginApp applicationType="VehicleInformation" applicationWeight="200" text="Boost">
+    <entryButton id="1" action="2" model="3"/>
+    <actions>
+      <hmiAction id="2" target="10" targetModel="5"/>
+    <raAction id="13"/></actions>
+    <models>
+      <textIdModel id="3" textId="1" preinst="false"/>
+      <raIntModel id="5" value="10"/>
+      <imageIdModel id="31" imageId="55000"/>
+      <imageIdModel id="33" imageId="55000"/>
+      <imageIdModel id="35" imageId="55100"/>
+      <imageIdModel id="36" imageId="55100"/>
+      <raDataModel id="32"/>
+      <raDataModel id="34"/>
+      <textIdModel id="52" textId="2"/>
+      <textIdModel id="53" textId="3"/>
+      <textIdModel id="54" textId="4"/>
+      <textIdModel id="55" textId="5"/>
+      <textIdModel id="56" textId="6"/>
+      <textIdModel id="57" textId="7"/>
+      <textIdModel id="58" textId="8"/>
+      <textIdModel id="59" textId="9"/>
+      <textIdModel id="60" textId="10"/>
+      <textIdModel id="61" textId="11"/>
+      <textIdModel id="62" textId="12"/>
+      <textIdModel id="63" textId="13"/>
+    <raDataModel id="6"/><raDataModel id="7"/><raDataModel id="8"/><raDataModel id="9"/><raDataModel id="14"/></models>
+    <events>
+      <focusEvent id="20" target="10"/>
+    <popupEvent id="12" priority="3" target="11"/></events>
+    <hmiStates>
+      <hmiState id="10" textModel="63" text="Boost and Torque">
+        <properties>
+          <property id="24" value="3"/>
+        </properties>
+        <components>
+          <image id="100" model="31">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="316"/>
+              <property id="10" value="316"/>
+              <property id="20" value="156">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="156"/>
+                    <assignment conditionValue="1" value="2000"/>
+                    <assignment conditionValue="2" value="156"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="27"/>
+            </properties>
+          </image>
+          <image id="101" model="35">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="262"/>
+              <property id="10" value="262"/>
+              <property id="20" value="2000">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="2000"/>
+                    <assignment conditionValue="1" value="7"/>
+                    <assignment conditionValue="2" value="2000"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="54"/>
+            </properties>
+          </image>
+          <image id="102" model="33">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="316"/>
+              <property id="10" value="316"/>
+              <property id="20" value="576">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="576"/>
+                    <assignment conditionValue="1" value="2000"/>
+                    <assignment conditionValue="2" value="576"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="27"/>
+            </properties>
+          </image>
+          <image id="103" model="36">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="262"/>
+              <property id="10" value="262"/>
+              <property id="20" value="2000">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="2000"/>
+                    <assignment conditionValue="1" value="265"/>
+                    <assignment conditionValue="2" value="2000"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="54"/>
+            </properties>
+          </image>
+          <label id="104" model="54" text="0">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="84"/>
+              <property id="10" value="42"/>
+              <property id="20" value="225">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="225"/>
+                    <assignment conditionValue="1" value="65"/>
+                    <assignment conditionValue="2" value="225"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="208">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="208"/>
+                    <assignment conditionValue="1" value="199"/>
+                    <assignment conditionValue="2" value="208"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="105" model="55" text="0.5">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="113"/>
+              <property id="10" value="42"/>
+              <property id="20" value="211">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="211"/>
+                    <assignment conditionValue="1" value="51"/>
+                    <assignment conditionValue="2" value="211"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="122">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="122"/>
+                    <assignment conditionValue="1" value="133"/>
+                    <assignment conditionValue="2" value="122"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="106" model="56" text="1">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="83"/>
+              <property id="10" value="42"/>
+              <property id="20" value="289">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="289"/>
+                    <assignment conditionValue="1" value="113"/>
+                    <assignment conditionValue="2" value="289"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="84">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="84"/>
+                    <assignment conditionValue="1" value="100"/>
+                    <assignment conditionValue="2" value="84"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="107" model="57" text="1.5">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="113"/>
+              <property id="10" value="42"/>
+              <property id="20" value="337">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="337"/>
+                    <assignment conditionValue="1" value="145"/>
+                    <assignment conditionValue="2" value="337"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="122">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="122"/>
+                    <assignment conditionValue="1" value="133"/>
+                    <assignment conditionValue="2" value="122"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="108" model="58" text="2">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="84"/>
+              <property id="10" value="42"/>
+              <property id="20" value="351">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="351"/>
+                    <assignment conditionValue="1" value="159"/>
+                    <assignment conditionValue="2" value="351"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="208">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="208"/>
+                    <assignment conditionValue="1" value="199"/>
+                    <assignment conditionValue="2" value="208"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="109" model="54" text="0">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="84"/>
+              <property id="10" value="42"/>
+              <property id="20" value="645">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="645"/>
+                    <assignment conditionValue="1" value="323"/>
+                    <assignment conditionValue="2" value="645"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="208">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="208"/>
+                    <assignment conditionValue="1" value="199"/>
+                    <assignment conditionValue="2" value="208"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="110" model="59" text="160">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="123"/>
+              <property id="10" value="42"/>
+              <property id="20" value="626">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="626"/>
+                    <assignment conditionValue="1" value="304"/>
+                    <assignment conditionValue="2" value="626"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="122">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="122"/>
+                    <assignment conditionValue="1" value="133"/>
+                    <assignment conditionValue="2" value="122"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="111" model="60" text="320">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="123"/>
+              <property id="10" value="42"/>
+              <property id="20" value="689">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="689"/>
+                    <assignment conditionValue="1" value="351"/>
+                    <assignment conditionValue="2" value="689"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="84">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="84"/>
+                    <assignment conditionValue="1" value="100"/>
+                    <assignment conditionValue="2" value="84"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="112" model="61" text="480">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="123"/>
+              <property id="10" value="42"/>
+              <property id="20" value="752">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="752"/>
+                    <assignment conditionValue="1" value="398"/>
+                    <assignment conditionValue="2" value="752"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="122">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="122"/>
+                    <assignment conditionValue="1" value="133"/>
+                    <assignment conditionValue="2" value="122"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="113" model="62" text="640">
+            <properties>
+              <property id="1" value="false"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="123"/>
+              <property id="10" value="42"/>
+              <property id="20" value="752">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="752"/>
+                    <assignment conditionValue="1" value="398"/>
+                    <assignment conditionValue="2" value="752"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="208">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="208"/>
+                    <assignment conditionValue="1" value="199"/>
+                    <assignment conditionValue="2" value="208"/>
+                  </assignments>
+                </condition>
+              </property>
+            </properties>
+          </label>
+          <label id="114" model="32" text="--">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="136"/>
+              <property id="10" value="42"/>
+              <property id="20" value="262">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="262"/>
+                    <assignment conditionValue="1" value="86"/>
+                    <assignment conditionValue="2" value="262"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="165"/>
+            </properties>
+          </label>
+          <label id="115" model="34" text="--">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="124"/>
+              <property id="10" value="42"/>
+              <property id="20" value="688">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="688"/>
+                    <assignment conditionValue="1" value="350"/>
+                    <assignment conditionValue="2" value="688"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="165"/>
+            </properties>
+          </label>
+          <label id="116" model="52" text="Boost (bar)">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="248"/>
+              <property id="10" value="42"/>
+              <property id="20" value="206">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="206"/>
+                    <assignment conditionValue="1" value="30"/>
+                    <assignment conditionValue="2" value="206"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="292"/>
+            </properties>
+          </label>
+          <label id="117" model="53" text="Torque (Nm)">
+            <properties>
+              <property id="1" value="true"/>
+              <property id="2" value="false"/>
+              <property id="3" value="true"/>
+              <property id="39" value="0"/>
+              <property id="9" value="270"/>
+              <property id="10" value="42"/>
+              <property id="20" value="615">
+                <condition conditionType="LAYOUTBAG">
+                  <assignments>
+                    <assignment conditionValue="0" value="615"/>
+                    <assignment conditionValue="1" value="277"/>
+                    <assignment conditionValue="2" value="615"/>
+                  </assignments>
+                </condition>
+              </property>
+              <property id="21" value="292"/>
+            </properties>
+          </label>
+        </components>
+      </hmiState>
+    <popupHmiState id="11" textModel="9"><components><label id="16" model="6"><properties><property id="2" value="false"/></properties></label><label id="17" model="7"><properties><property id="2" value="false"/></properties></label><label id="18" model="8"><properties><property id="2" value="false"/></properties></label><button id="15" action="13" model="14"/></components></popupHmiState></hmiStates>
+  </pluginApp>
+</pluginApps>

@@ -1,0 +1,467 @@
+{
+ "version": "2026.12.25",
+ "files": [
+  {
+   "path": "slot/NbtAndroidAuto.xml",
+   "mode": "644",
+   "size": 34669,
+   "sha256": "0330bb0df2831a8cd81a5c7a1cad1d227022792f5d98b8979e7fbebcefeea1f5"
+  },
+  {
+   "path": "slot/NbtAndroidAuto_ALL_Images.zip",
+   "mode": "644",
+   "size": 22,
+   "sha256": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
+  },
+  {
+   "path": "slot/NbtAndroidAuto_ALL_Texts.zip",
+   "mode": "644",
+   "size": 16153,
+   "sha256": "1b55d3b11f30e5911a1f587cdd666f0f50c1ceb100ae1a989813f279f6ad4a38"
+  },
+  {
+   "path": "slot/a2i-shim.sh",
+   "mode": "700",
+   "size": 1423,
+   "sha256": "729d386c3e41ede5b555846c206ea49541690b2e207678940d6360c4231acf66"
+  },
+  {
+   "path": "slot/accessory_window",
+   "mode": "700",
+   "size": 13133,
+   "sha256": "922c553fa0a3e47f45e3fa83f1eaa29fa98eec5327c4c0c86475f0aaae6cd77a"
+  },
+  {
+   "path": "slot/boot.sh",
+   "mode": "700",
+   "size": 16966,
+   "sha256": "59bfc766bc859ad3aff3bdcc124c9cbfaecc90db204faac31423b0bc9fa5bb2c"
+  },
+  {
+   "path": "slot/ca.pem",
+   "mode": "600",
+   "size": 1285,
+   "sha256": "69550db8421dcd8c71d100fa4deabf8cc9effc0633f2b51e0101e8593a4a0cb5"
+  },
+  {
+   "path": "slot/cert.pem",
+   "mode": "600",
+   "size": 1188,
+   "sha256": "9c5a28e2c9bf29572f398f717c1f9731b515886de26b448b5ebf3fb063d21f2d"
+  },
+  {
+   "path": "slot/decode_runner",
+   "mode": "700",
+   "size": 12515,
+   "sha256": "7880ed5c804495295b9844a36fd14d38ae4ca310ee07ddd1bf221d5ea3dfe66d"
+  },
+  {
+   "path": "slot/fifo_http",
+   "mode": "700",
+   "size": 8715,
+   "sha256": "4ca805d5242dfeff7150e6eb8d8a1e3224a9cdcb8b24cf07f8d97eaf2eb8ac95"
+  },
+  {
+   "path": "slot/gpu-watch.sh",
+   "mode": "700",
+   "size": 2436,
+   "sha256": "e3cf4715733ec095f103ed6cbcb5a7ded3e75553d60aa569a8a6301f56548930"
+  },
+  {
+   "path": "slot/key.pem",
+   "mode": "600",
+   "size": 1704,
+   "sha256": "6c3c85ee783f9ca1a0c792147927e1f211d04c9916324d21b5bf9919ca8ab681"
+  },
+  {
+   "path": "slot/libNbtAndroidAutoMain.so",
+   "mode": "755",
+   "size": 117212,
+   "sha256": "677e88da991a9a000ca305af9897b96bbced117e3f3de3ee5e487db57965eab2"
+  },
+  {
+   "path": "slot/libnbt_a2i_shim.so",
+   "mode": "755",
+   "size": 25015,
+   "sha256": "f3bf46dbca847171d0aae9dc6b085cd7fff403db7d833a632531ce59cd8008af"
+  },
+  {
+   "path": "slot/native_service",
+   "mode": "700",
+   "size": 37792,
+   "sha256": "5ec3ff8581abe086bdf34450481f6f7cb77b7f64639b536c4fe435fb600da29c"
+  },
+  {
+   "path": "slot/nbt_carplay",
+   "mode": "700",
+   "size": 2201600,
+   "sha256": "4783b357a14d0acef5ddd3062efaf56cc257085e911ae88354c166721d590852"
+  },
+  {
+   "path": "slot/nbt_cluster",
+   "mode": "700",
+   "size": 128420,
+   "sha256": "51e343ab450b7641fd8e05db1afc03f1bafaec78c0a2060fd9646bd41112e0bf"
+  },
+  {
+   "path": "slot/nbt_decoder",
+   "mode": "700",
+   "size": 2925422,
+   "sha256": "d5a78cfbd07702103ec01aa4cfe794845d6d86b246589dc4fe5d5f78848f64a9"
+  },
+  {
+   "path": "slot/nbt_hmi_peek",
+   "mode": "700",
+   "size": 11648,
+   "sha256": "4671cc60e212da3b618647cc71d8486788eda8f67a1a8dda9fb511ee942f1b99"
+  },
+  {
+   "path": "slot/nbt_hwvideo",
+   "mode": "700",
+   "size": 53515,
+   "sha256": "305c4ca6d0c2aa4823908cc55e4a548722986028618e874b24389439f17d0094"
+  },
+  {
+   "path": "slot/nbt_knob",
+   "mode": "700",
+   "size": 308388,
+   "sha256": "97d782b01b9a9eae9f41150f77c51b7063de0bd827f098dc7b532916cb2db02b"
+  },
+  {
+   "path": "slot/nbt_notice.font",
+   "mode": "644",
+   "size": 77456,
+   "sha256": "d1b02d9635331d9baaac2a7d7a52ec905c8ee74a6cb677b03f0c5a0467040341"
+  },
+  {
+   "path": "slot/nbt_reset",
+   "mode": "700",
+   "size": 10051,
+   "sha256": "b3d3e6cc36f6ec2593fe08b8270affbb7bc96055d5fe88b65368fbd3605a524a"
+  },
+  {
+   "path": "slot/oneplus_native",
+   "mode": "700",
+   "size": 1193472,
+   "sha256": "d806bac04c3436670cb56045216b3e01ebe73516da0bbbf52668b39c397692b8"
+  },
+  {
+   "path": "slot/restart.sh",
+   "mode": "700",
+   "size": 2253,
+   "sha256": "2ace39a0314b65aa0e9760a7b7449aa9296d88619ad0800954fad7cb14280f7f"
+  },
+  {
+   "path": "slot/version",
+   "mode": "644",
+   "size": 11,
+   "sha256": "743af15b71a1867f7acc85440f34d703058ef3fa6b60e34cc499207e2ba4b9bd"
+  },
+  {
+   "path": "plugin/libNbtAndroidAuto.so",
+   "mode": "755",
+   "size": 5115,
+   "sha256": "652c9ddc12167ed2e5d45a2bfeb807fa51edf7656415cd356b9bd0e4aca71aea"
+  },
+  {
+   "path": "plugin/NbtAndroidAuto.manifest",
+   "mode": "644",
+   "size": 1050,
+   "sha256": "4eab5daa07475d31769e75d4645022225362921dccebf225205a5fc6934a5fb9"
+  },
+  {
+   "path": "rt/carplay.oem-icon.png",
+   "mode": "644",
+   "size": 16178,
+   "sha256": "114c33895c88bfe7743d59d00a05c1abbf29a88b8e6c17ae1f303d7b2e3e04bc"
+  },
+  {
+   "path": "hud264/hud264",
+   "mode": "755",
+   "size": 451584,
+   "sha256": "05a916680ec1dfc4cacfe9a6b7451e81fdecf61031f13d8c921ff214ecaef182"
+  },
+  {
+   "path": "hud264/hud264-ctl.sh",
+   "mode": "755",
+   "size": 2644,
+   "sha256": "246987eebe9bc877841eb510ceb39022e964c4b74c185563c51cfd759e008b67"
+  },
+  {
+   "path": "hud264/roads.bin",
+   "mode": "644",
+   "size": 28902556,
+   "sha256": "dda9446c660e45e606688e003232829419f2d3d67dfaed52ea69f4d3a1a39017"
+  },
+  {
+   "path": "apps/AccelerationTimer/AccelerationTimer.manifest",
+   "mode": "644",
+   "size": 697,
+   "sha256": "d7b0b370e16f832f78daf0ec0e94564a0de994b6e1188ae6975e6c5760a8a935"
+  },
+  {
+   "path": "apps/AccelerationTimer/AccelerationTimer.xml",
+   "mode": "644",
+   "size": 37387,
+   "sha256": "a9a1b03622913ffc582c135e1fe69f5af667af1aa94986bb7bd26ecf29d38ec7"
+  },
+  {
+   "path": "apps/AccelerationTimer/AccelerationTimer_ALL_Images.zip",
+   "mode": "644",
+   "size": 581813,
+   "sha256": "2b121fc2337427f5bb5f9da4ef78edd0ba3fdeaf963a01f1570fd3c0cb8f4e78"
+  },
+  {
+   "path": "apps/AccelerationTimer/AccelerationTimer_ALL_Texts.zip",
+   "mode": "644",
+   "size": 1341,
+   "sha256": "c51a4c3221c01a02311ec8f6721d83baaee5993aa8f7fdf7385e113212dba752"
+  },
+  {
+   "path": "apps/AccelerationTimer/libAccelerationTimer.so",
+   "mode": "755",
+   "size": 65004,
+   "sha256": "50a137b954b52fb3dfa04fff1300a1fb4956464687200285eec1a370a2d984e8"
+  },
+  {
+   "path": "apps/AccelerationTimer/nbt_sport",
+   "mode": "755",
+   "size": 389072,
+   "sha256": "61975dbc574736ccc55a599243a83db5d14209aaf32b323ff67aca5836687034"
+  },
+  {
+   "path": "apps/BoostSport/BoostSport.manifest",
+   "mode": "644",
+   "size": 662,
+   "sha256": "e4c5a121c2824f9c3f84b05cb3e03c82eac5eb289169c648e86dec465d7d9461"
+  },
+  {
+   "path": "apps/BoostSport/BoostSport.xml",
+   "mode": "644",
+   "size": 20241,
+   "sha256": "a7a4504249ab1fecbbed73fd250e5f8c916637640f47b3aeb7452a567af06d32"
+  },
+  {
+   "path": "apps/BoostSport/BoostSport_ALL_Images.zip",
+   "mode": "644",
+   "size": 385677,
+   "sha256": "96b49f12448feadee5d1c90bb6400b054a8464bdd423ab4f05c7cc71918978c6"
+  },
+  {
+   "path": "apps/BoostSport/BoostSport_ALL_Texts.zip",
+   "mode": "644",
+   "size": 1451,
+   "sha256": "b4f87bd2be7fbb18a3f214bb6711981bd700907f7752112a25be3b5512552237"
+  },
+  {
+   "path": "apps/BoostSport/libBoostSport.so",
+   "mode": "755",
+   "size": 61612,
+   "sha256": "d6628aa7196263d0960a2b8f61bbbb673ca44f1f6876765563f621b54ccab0b7"
+  },
+  {
+   "path": "apps/BoostSport/nbt_sport",
+   "mode": "755",
+   "size": 389040,
+   "sha256": "f3ed5915917ea6c16b461857c4bc338ee0a815d72ee3421d94713c36890a3b06"
+  },
+  {
+   "path": "apps/BoostSport/scales.cfg",
+   "mode": "644",
+   "size": 16,
+   "sha256": "52112324cb1aa0ec0786ab6e0cf60336bc2d4cfefb004c8dc42bea8c061cf3d0"
+  },
+  {
+   "path": "apps/GForce/GForce.manifest",
+   "mode": "644",
+   "size": 642,
+   "sha256": "034ca301d043bd632851fa51f0476acdeaff8945041a6a0ad1c96b57b3145d49"
+  },
+  {
+   "path": "apps/GForce/GForce.xml",
+   "mode": "644",
+   "size": 31718,
+   "sha256": "aef0470f7df4251cf655112e1675db64757a2ce2f386c202696c5e1ca2125846"
+  },
+  {
+   "path": "apps/GForce/GForce_ALL_Images.zip",
+   "mode": "644",
+   "size": 136930,
+   "sha256": "3e952b6e2f166753badabf7b029bcea67a707d396807f7e57f07dc1a79cae3e9"
+  },
+  {
+   "path": "apps/GForce/GForce_ALL_Texts.zip",
+   "mode": "644",
+   "size": 1286,
+   "sha256": "333e260da6025af56367101b2246f5b655f78498933e75e4fe379284bb56432b"
+  },
+  {
+   "path": "apps/GForce/libGForce.so",
+   "mode": "755",
+   "size": 73632,
+   "sha256": "24622fb2343810474c3d2416b14aa849fd1fe1fbc7b60ae123e10a9049872e55"
+  },
+  {
+   "path": "apps/GForce/nbt_sport",
+   "mode": "755",
+   "size": 389008,
+   "sha256": "b7304ab483087ed4def9bff7a4c63b48900dceb5443680fcf5cbd943eba19407"
+  },
+  {
+   "path": "apps/TripAndFuel/TripAndFuel.manifest",
+   "mode": "644",
+   "size": 667,
+   "sha256": "02c76837c0c9b7bab60eed88a025fcd46390fa38559824ceb3ec39108c6de578"
+  },
+  {
+   "path": "apps/TripAndFuel/TripAndFuel.xml",
+   "mode": "644",
+   "size": 27394,
+   "sha256": "b91e60d986d565a3bfb54b8e0867897d9daa25c4029a1ef04ad2f19b2ed430a1"
+  },
+  {
+   "path": "apps/TripAndFuel/TripAndFuel_ALL_Images.zip",
+   "mode": "644",
+   "size": 724335,
+   "sha256": "44a58936859490956ffaaef19555c3ce8c3ab755de44d704ae3c937b93b610fa"
+  },
+  {
+   "path": "apps/TripAndFuel/TripAndFuel_ALL_Texts.zip",
+   "mode": "644",
+   "size": 1352,
+   "sha256": "467ca833e6012ea39e4b8c7b05e70fe43fecb3e4a403c02c323b2da89e11677d"
+  },
+  {
+   "path": "apps/TripAndFuel/libTripAndFuel.so",
+   "mode": "755",
+   "size": 76168,
+   "sha256": "376697abf089eb609d2e09fd39fb356f24b054fb59b1d7efee62c51fe546c88f"
+  },
+  {
+   "path": "apps/TripAndFuel/nbt_sport",
+   "mode": "755",
+   "size": 389040,
+   "sha256": "d68e58de78928ab9d5593f313fab66eee516e83066e84556263afd3af9227235"
+  },
+  {
+   "path": "apps/TripAndFuel/nbt_trip",
+   "mode": "755",
+   "size": 369472,
+   "sha256": "18a7ac395a7bf281e60bcb7999db7e961a2514b83944c71351f24ff171c9c0ac"
+  },
+  {
+   "path": "apps/BoostAndTorque/BoostAndTorque.manifest",
+   "mode": "644",
+   "size": 635,
+   "sha256": "6ef59476790e7d0c7b23f9ff694bdb6943d1af3c4a60c508d21afd4553a1e897"
+  },
+  {
+   "path": "apps/BoostAndTorque/BoostAndTorque.xml",
+   "mode": "644",
+   "size": 20992,
+   "sha256": "9a1f08d1d1e36d2364077225fbbfce6e4c78774c3566814296708b5fb953e248"
+  },
+  {
+   "path": "apps/BoostAndTorque/BoostAndTorque_ALL_Images.zip",
+   "mode": "644",
+   "size": 642279,
+   "sha256": "b23d37fa5089c408db0ffedf0eecfb2a536c78eccd4a3b0d293f163298947f6a"
+  },
+  {
+   "path": "apps/BoostAndTorque/BoostAndTorque_ALL_Texts.zip",
+   "mode": "644",
+   "size": 2083,
+   "sha256": "8546652fb902a309c315b38ccc383e58a0c27074f2e1b0e0709539c1e5ac7c58"
+  },
+  {
+   "path": "apps/BoostAndTorque/dids",
+   "mode": "644",
+   "size": 36,
+   "sha256": "d6854ebb57034b75039e397f41807c8d23ccf3a0cc813c846674ce14a80747bb"
+  },
+  {
+   "path": "apps/BoostAndTorque/libBoostAndTorque.so",
+   "mode": "755",
+   "size": 44708,
+   "sha256": "c3d455051da2e162016cbf27c86793a08874f336fa02740f52ea440972f54e9a"
+  },
+  {
+   "path": "apps/BoostAndTorque/nbt_boost",
+   "mode": "755",
+   "size": 415520,
+   "sha256": "2ab2c917cf564d633b7c6fac4405dfe25b407e9e535fd2198a0782607eafd71e"
+  },
+  {
+   "path": "apps/DpfStatus/DpfStatus.manifest",
+   "mode": "644",
+   "size": 657,
+   "sha256": "3e67a55f04d05d30f1bab42d0685c16f32a32af51efb2cfe23e7f01a3e4fcf1c"
+  },
+  {
+   "path": "apps/DpfStatus/DpfStatus.xml",
+   "mode": "644",
+   "size": 17061,
+   "sha256": "347adb3e9dba8c4e89c17dd0d19c0ff024e7de9dae3873c9bfa63ccfc1ddee15"
+  },
+  {
+   "path": "apps/DpfStatus/DpfStatus_ALL_Images.zip",
+   "mode": "644",
+   "size": 150151,
+   "sha256": "01ea92cd304a53083d7676602fee284c19c1da37a29eda23e33d5f5d4949c73b"
+  },
+  {
+   "path": "apps/DpfStatus/DpfStatus_ALL_Texts.zip",
+   "mode": "644",
+   "size": 2356,
+   "sha256": "b34a3a668f203ade96ee14020538348f1e42d578175af335dfcb343f5fe75b80"
+  },
+  {
+   "path": "apps/DpfStatus/libDpfStatus.so",
+   "mode": "755",
+   "size": 75904,
+   "sha256": "f85f9c32610e443af2de3747b7f411fe3ba8092e1facb129c68a73f08b31123d"
+  },
+  {
+   "path": "apps/DpfStatus/nbt_dpf",
+   "mode": "755",
+   "size": 407184,
+   "sha256": "48e6780e5175e3f27def6c1014b808d7e015a741826872e96735f68cd6dd2d05"
+  },
+  {
+   "path": "apps/FaultCodes/FaultCodes.manifest",
+   "mode": "644",
+   "size": 662,
+   "sha256": "0804375b0997f49ebc0916e11474e50e8403fe081c7c7b79b5c3d98eedf8a312"
+  },
+  {
+   "path": "apps/FaultCodes/FaultCodes.xml",
+   "mode": "644",
+   "size": 19353,
+   "sha256": "7f0169fd7117644ee31de0a84caa1c9ffcbbfc4b1df3904a19a6f2e7989a0945"
+  },
+  {
+   "path": "apps/FaultCodes/FaultCodes_ALL_Images.zip",
+   "mode": "644",
+   "size": 292635,
+   "sha256": "9bc51ae28a1642d5d6835215df39efeb8043d6c8076fc30ef04c53a7c0897345"
+  },
+  {
+   "path": "apps/FaultCodes/FaultCodes_ALL_Texts.zip",
+   "mode": "644",
+   "size": 1730,
+   "sha256": "b37ed54352e230726e2971df6d3eee6a60caea626789ed888d8cd840ac75d48d"
+  },
+  {
+   "path": "apps/FaultCodes/libFaultCodes.so",
+   "mode": "755",
+   "size": 69304,
+   "sha256": "2f061a97e9e21b842b7b1f0ef398130b858d00765ab95f2520935e4001094c3a"
+  },
+  {
+   "path": "apps/FaultCodes/nbt_codes",
+   "mode": "755",
+   "size": 407184,
+   "sha256": "48e6780e5175e3f27def6c1014b808d7e015a741826872e96735f68cd6dd2d05"
+  }
+ ]
+}
