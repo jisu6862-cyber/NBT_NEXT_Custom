@@ -20,7 +20,7 @@ python nbt_next_installer.py --cli logs      --host 169.254.199.99
 
 | 옵션 | 뜻 |
 |---|---|
-| `--engine n47/n55/other` | 엔진. n55는 DPF 앱을, other는 DPF와 부스트 앱을 빼요 |
+| `--engine n47/n55/other` | 엔진. N47, N55는 DPF 앱 테스트를 완료했습니다. 그외에는 확인필요.
 | `--no-hud` | HUD 부분 없이 |
 | `--no-aa` | 앱만 |
 | `--apps none` 또는 `--apps GForce,FaultCodes` | 앱 고르기 |
