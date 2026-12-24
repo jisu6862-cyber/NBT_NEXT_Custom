@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<plugin>
+  <name>DpfStatus</name>
+  <type>App</type>
+  <file>{pluginDir}/libDpfStatus.so</file>
+  <config>
+    <autoStart>yes</autoStart>
+    <dependencies>
+      <pluginAppConnector>
+        <type>Etch</type>
+        <id>226</id>
+        <asyncCallbacks>yes</asyncCallbacks>
+      </pluginAppConnector>
+    </dependencies>
+    <parameters>
+      <DescFile>{pluginDir}/DpfStatus.xml</DescFile>
+      <TextDBFile>{pluginDir}/DpfStatus_ALL_Texts.zip</TextDBFile>
+      <ImageDBFile>{pluginDir}/DpfStatus_ALL_Images.zip</ImageDBFile>
+    </parameters>
+  </config>
+</plugin>

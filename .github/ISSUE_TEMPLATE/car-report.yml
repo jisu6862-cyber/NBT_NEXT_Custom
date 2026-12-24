@@ -1,0 +1,22 @@
+name: 다른 차에서 해 봤어요 / Car report
+description: 설치 결과나 문제를 알려 주세요
+title: "[차] "
+body:
+  - type: markdown
+    attributes:
+      value: 차대번호(VIN), 전화번호, 위치가 든 기록은 올리지 마세요.
+  - type: input
+    id: car
+    attributes: {label: 차종, 연식, 엔진, placeholder: F10 2013 N47}
+    validations: {required: true}
+  - type: input
+    id: cluster
+    attributes: {label: 계기판과 HUD, placeholder: 6WA, HUD 있음}
+  - type: input
+    id: version
+    attributes: {label: 설치한 버전, placeholder: 2026.12.25}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: 된 것과 안 된 것}
+    validations: {required: true}

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- cardiag Fault codes (2026-12-18). The page (10) comes first: the panel builder puts its images into the first
+     <components>. Its second toolbar button (not OPTION: iDrive keeps its own Vehicle information option list on
+     these pages, emulator 12-18) is a combinedAction, as the car's Android Auto plugin uses: raAction 209 has the
+     plugin write page 205's lines (214-216), hmiAction 204 opens it. "Clear codes now" (raAction 211) starts the clear
+     there; BACK goes to page 10, also to keep the codes. Ids from 200 on: 6-18 are the first start notice's, 29-74 and
+     129-174 the page's images. Texts 4 and 8 in the text database (apps/cardiag/build.py). -->
+<pluginApps>
+  <pluginApp applicationType="VehicleInformation" applicationWeight="208" text="Fault Codes">
+    <entryButton id="1" action="2" model="3"/>
+    <actions>
+      <hmiAction id="2" target="10" targetModel="5"/>
+      <raAction id="21"/>
+      <combinedAction id="201">
+        <actions>
+          <raAction id="209"/>
+          <hmiAction id="204" target="205"/>
+        </actions>
+      </combinedAction>
+      <raAction id="211"/>
+    </actions>
+    <models>
+      <textIdModel id="3" textId="1" preinst="false"/>
+      <textIdModel id="4" textId="2" preinst="false"/>
+      <raIntModel id="5" value="10"/>
+      <imageIdModel id="30" imageId="58900"/>
+      <imageIdModel id="29" imageId="58901"/>
+      <textIdModel id="203" textId="4" preinst="false"/>
+      <raDataModel id="214"/>
+      <raDataModel id="215"/>
+      <raDataModel id="216"/>
+      <textIdModel id="217" textId="8" preinst="false"/>
+    </models>
+    <events>
+      <focusEvent id="20" target="10"/>
+    </events>
+    <hmiStates>
+      <toolbarHmiState id="10" textModel="4" text="Fault Codes">
+        <properties>
+          <property id="24" value="13"/>
+        </properties>
+        <components>
+        </components>
+        <toolbarComponents>
+          <button action="21" id="101" imageModel="30"/>
+          <button action="201" id="102" imageModel="29"/>
+        </toolbarComponents>
+      </toolbarHmiState>
+      <hmiState id="205" parentId="10" textModel="203" text="Clear fault codes">
+        <components>
+          <label id="220" model="214">
+            <properties>
+              <property id="2" value="false"/>
+            </properties>
+          </label>
+          <label id="221" model="215">
+            <properties>
+              <property id="2" value="false"/>
+            </properties>
+          </label>
+          <label id="222" model="216">
+            <properties>
+              <property id="2" value="false"/>
+            </properties>
+          </label>
+          <button id="223" action="211" model="217" text="Clear codes now"/>
+        </components>
+      </hmiState>
+    </hmiStates>
+  </pluginApp>
+</pluginApps>

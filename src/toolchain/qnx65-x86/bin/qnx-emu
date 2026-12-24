@@ -1,0 +1,11 @@
+#!/bin/sh
+# qnx-emu <program> [arguments]: run one of our QNX programs on this PC through the stand-in libc (test/shim.c)
+D=/tmp/qnxemu
+if [ ! -f $D/libc.so.3 ]; then
+  mkdir -p $D; : > $D/e.c
+  gcc -m32 -O1 -w -fPIC -shared -fno-builtin -Wl,-soname,libc.so.3 -o $D/libc.so.3 /opt/qnx65/test/shim.c -ldl || exit 1
+  gcc -m32 -w -fPIC -shared -Wl,--no-as-needed -Wl,-soname,libm.so.2 -o $D/libm.so.2 $D/e.c -lm
+  i386-pc-nto-qnx6.5.0-gcc -O1 -w -shared -fPIC -Wl,-soname,libusbdi.so.2 -o $D/libusbdi.so.2 /opt/qnx65/test/fakeusb.c || exit 1
+  gcc -m32 -w -fPIC -shared -Wl,-soname,libsocket.so.3 -o $D/libsocket.so.3 $D/e.c
+fi
+p=$1; shift; exec /lib/ld-linux.so.2 --library-path $D:/lib/i386-linux-gnu:/usr/lib/i386-linux-gnu "$p" "$@"

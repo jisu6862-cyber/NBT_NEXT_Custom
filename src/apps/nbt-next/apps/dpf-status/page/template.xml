@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- cardiag DPF (2026-12-24). Live view; the second toolbar button, "Regeneration" (raAction 203), has the plugin open the
+     window 205 (popupEvent 206): Yes (211) asks the engine for a regeneration (reader/cardiag.c regen_request), No (212)
+     does nothing; both close it, which shows the page again. The page (10) comes first: the panel builder puts its images
+     into the first <components>. Ids from 200 on: 6-18 are the first start notice's, 29-64 and 129-164 the page's images.
+     Texts 3-6: apps/cardiag/build.py. -->
+<pluginApps>
+  <pluginApp applicationType="VehicleInformation" applicationWeight="207" text="DPF">
+    <entryButton id="1" action="2" model="3"/>
+    <actions>
+      <hmiAction id="2" target="10" targetModel="5"/>
+      <raAction id="21"/>
+      <raAction id="203"/>
+      <raAction id="211"/>
+      <raAction id="212"/>
+    </actions>
+    <models>
+      <textIdModel id="3" textId="1" preinst="false"/>
+      <textIdModel id="4" textId="2" preinst="false"/>
+      <raIntModel id="5" value="10"/>
+      <imageIdModel id="30" imageId="56892" preinst="true"/>
+      <imageIdModel id="29" imageId="57190"/>
+      <textIdModel id="202" textId="3" preinst="false"/>
+      <textIdModel id="207" textId="4" preinst="false"/>
+      <textIdModel id="208" textId="5" preinst="false"/>
+      <textIdModel id="209" textId="6" preinst="false"/>
+    </models>
+    <events>
+      <focusEvent id="20" target="10"/>
+      <popupEvent id="206" priority="3" target="205"/>
+    </events>
+    <hmiStates>
+      <toolbarHmiState id="10" textModel="4" text="DPF">
+        <properties>
+          <property id="24" value="13"/>
+        </properties>
+        <components>
+        </components>
+        <toolbarComponents>
+          <button action="21" id="101" imageModel="30"/>
+          <button action="203" id="102" imageModel="29" tooltipModel="202"/>
+        </toolbarComponents>
+      </toolbarHmiState>
+      <popupHmiState id="205" textModel="202">
+        <components>
+          <label id="220" model="207"><properties><property id="2" value="false"/></properties></label>
+          <button id="221" action="211" model="208"/>
+          <button id="222" action="212" model="209"/>
+        </components>
+      </popupHmiState>
+    </hmiStates>
+  </pluginApp>
+</pluginApps>

@@ -1,0 +1,17 @@
+#!/bin/sh
+# qnx-check <program or .so>...: would the car's loader accept it? Right machine, loader, libraries, and no symbol missing.
+S=/opt/qnx65; rc=0
+cat $S/syms/*.syms | awk '{print $2}' | sort -u > /tmp/have.txt
+for f in "$@"; do
+  bad=
+  readelf -hW "$f" | grep -q 'Intel 80386' || bad="$bad not-x86"
+  if readelf -lW "$f" | grep -q INTERP; then readelf -lW "$f" | grep -q '/usr/lib/ldqnx.so.2' || bad="$bad wrong-loader"; fi
+  readelf -lW "$f" | grep -q ' TLS ' && bad="$bad uses-TLS"
+  for n in $(readelf -dW "$f" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'); do
+    case $n in libc.so.3|libm.so.2|libsocket.so.3|libusbdi.so.2) ;; *) bad="$bad needs:$n";; esac; done
+  readelf -W --dyn-syms "$f" | awk '$7=="UND" && $8!="" && $5!="WEAK" {sub(/@.*/,"",$8); print $8}' | sort -u > /tmp/und.txt
+  m=$(comm -23 /tmp/und.txt /tmp/have.txt | tr '\n' ' ')
+  [ -n "$m" ] && bad="$bad missing:$m"
+  if [ -n "$bad" ]; then echo "FAIL $f:$bad"; rc=1; else echo "OK   $f"; fi
+done
+exit $rc

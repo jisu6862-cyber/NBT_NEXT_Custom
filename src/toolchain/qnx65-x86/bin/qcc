@@ -1,0 +1,15 @@
+#!/bin/sh
+# qcc: takes the qcc options that valinet's scripts/build_qnx.py uses and calls our GCC 8.5. Not QNX's program.
+T=i386-pc-nto-qnx6.5.0; CC=$T-gcc; n=$#; i=0
+while [ $i -lt $n ]; do
+  a=$1; shift; i=$((i+1))
+  case "$a" in
+    -V*_cpp*) CC=$T-g++;;
+    -V*|-lang-c++) ;;
+    -Wc,*) set -- "$@" "${a#-Wc,}";;
+    *) set -- "$@" "$a";;
+  esac
+done
+# C files: GCC 4.4's default language
+[ $CC = $T-gcc ] && exec $CC -std=gnu89 "$@"
+exec $CC "$@"

@@ -1,0 +1,15 @@
+#!/bin/sh
+# builds programs and a library, checks that the car's loader would take them, and runs them on the stand-in libc
+T=i386-pc-nto-qnx6.5.0; D=/opt/qnx65/test; O=${1:-/tmp/st}; mkdir -p $O; set -e
+$T-gcc -O2 -Wall -o $O/hello $D/hello.c -lm
+$T-g++ -O2 -std=gnu++11 -o $O/smoke $D/smoke.cpp
+$T-g++ -O2 -std=gnu++17 -o $O/stl $D/stl.cpp
+$T-g++ -O2 -std=gnu++17 -o $O/full $D/full.cpp
+$T-g++ -O2 -std=gnu++17 -o $O/host $D/host.cpp
+$T-g++ -O2 -std=gnu++17 -fPIC -shared -Wl,-soname,libplug.so.1 -o $O/libplug.so.1 $D/plug.cpp
+qnx-lite-g++ -O2 -std=gnu++11 -o $O/lite-smoke $D/smoke.cpp
+for f in hello smoke stl full host lite-smoke; do qnx-check $O/$f; done; qnx-check $O/libplug.so.1
+printf '#include <stdio.h>\nint main(void){ return puts("linux"); }\n' | gcc -m32 -o $O/linuxprog -x c -
+if qnx-check $O/linuxprog >/dev/null 2>&1; then echo "FAIL: a Linux program was accepted"; exit 1; else echo "OK   a Linux program is refused"; fi
+echo "--- run"; qnx-emu $O/hello; qnx-emu $O/stl; qnx-emu $O/full; qnx-emu $O/host $O/libplug.so.1
+echo "selftest passed"

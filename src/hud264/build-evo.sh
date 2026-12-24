@@ -1,0 +1,1 @@
+A=/w/aad/src; sh /w/tools/build.sh hud264-evo /w/main/hud264_main.cpp $A/cluster/nav_core.cpp $A/cluster/j29_client.cpp $A/cluster/j29_display.cpp $A/cluster/hud6wa_display.cpp $A/cluster/hud_terminal.cpp $A/most/client.cpp /w/jj/dsi_client.cpp > /tmp/b.log 2>&1; echo build $?; grep error /tmp/b.log | head; tail -1 /tmp/b.log; cksum /w/out/hud264-evo

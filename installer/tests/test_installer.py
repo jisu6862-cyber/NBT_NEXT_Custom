@@ -1,0 +1,209 @@
+"""The installer against a fake car (docker needed): python tests/test_installer.py [image]
+Images tried: debian:bookworm-slim (dash) and alpine:3.20 (busybox ash). SPDX-License-Identifier: GPL-3.0-only"""
+import hashlib
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import nbt_next_installer as nn          # noqa: E402
+from fake_car import FakeCar             # noqa: E402
+
+nn.KO = False
+IMAGE = sys.argv[1] if len(sys.argv) > 1 else 'debian:bookworm-slim'
+BOX = 'nn-test-' + IMAGE.split(':')[0]
+RW, RAM = '/var/opt/hmi/data/rw', '/fs/ram3'
+RT, PL = RW + '/NbtAndroidAutoRT', RW + '/Plugins'
+lines = []
+
+
+def sh(command):
+    r = subprocess.run(['docker', 'exec', BOX, 'sh', '-c', command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    assert r.returncode == 0, (command, r.stdout)
+    return r.stdout.decode()
+
+
+def tree():
+    return sh('cd %s && find . -type d | sort; find . -type f -exec sha256sum {} + | sort -k2; '
+              'find . -type f -exec stat -c "%%a %%n" {} + | sort -k2' % RW)
+
+
+def empty_car():
+    sh('rm -rf %s %s; mkdir -p %s %s/Other; echo x > %s/Other/keep' % (RW, RAM, RAM, PL, PL))
+
+
+def used_car(running='a', chosen='a'):
+    empty_car()
+    sh('mkdir -p {rt}/slot-a {rt}/slot-b {rt}/hud264 {pl}/NbtAndroidAuto {pl}/BoostSport; cd {rt}; echo {c} > slot; '
+       'echo old-a > slot-a/version; echo m > slot-a/libNbtAndroidAutoMain.so; echo old-b > slot-b/version; echo z > slot-b/zz; '
+       'echo oldhud > hud264/hud264; echo l > {pl}/NbtAndroidAuto/libNbtAndroidAuto.so; echo own > {pl}/BoostSport/own; '
+       'touch {pl}/BoostSport/proven; echo running={r} > {ram}/nbt-aa-slot-info'.format(rt=RT, pl=PL, ram=RAM, r=running, c=chosen))
+
+
+def with_car(work, wanted=None):
+    """Runs work(car); wanted = a piece of the expected refusal."""
+    del lines[:]
+    car = nn.Car('127.0.0.1', fake.port, 'root', password='test', log=lines.append, env='NN_TEST=1 NN_TEST_S=1 ')
+    try:
+        work(car)
+        got = None
+    except (nn.InstallError, OSError, EOFError, nn.paramiko.SSHException) as exc:
+        got = str(exc) or type(exc).__name__
+    finally:
+        car.close()
+    text = '\n'.join(lines + [got or ''])
+    if wanted is None:
+        assert got is None, text
+    else:
+        assert got is not None and wanted in text, (wanted, text)
+    return text
+
+
+def installed(folder, names, version_files):
+    """Every file of the payload is on the car with its content and mode."""
+    have = {}
+    for line in sh('cd %s && find . -type f -exec sha256sum {} +' % folder).splitlines():
+        h, n = line.split(None, 1)
+        have[n[2:]] = h
+    for n, (data, mode) in names.items():
+        assert have.get(n) == hashlib.sha256(data).hexdigest(), n
+        assert sh('stat -c %%a %s/%s' % (folder, n)).strip() == mode, n
+
+
+def part(top):
+    return {k[len(top) + 1:]: v for k, v in files.items() if k.startswith(top + '/')}
+
+
+def go(name, check):
+    t = time.time()
+    check()
+    print('ok  %-52s %5.1f s' % (name, time.time() - t), flush=True)
+
+
+def t_password():
+    try:
+        nn.Car('127.0.0.1', fake.port, 'root', password='wrong', log=lines.append)
+    except nn.InstallError as exc:
+        assert 'Login failed' in str(exc)
+    else:
+        raise AssertionError('a wrong password got in')
+
+
+def t_fresh():
+    empty_car()
+    before = tree()
+    sh('echo \'{"speedActual":12}\' > %s/nbt-aa-trip' % RAM)
+    with_car(lambda c: nn.install(c, lines.append, data=DATA), 'the car is moving')
+    assert tree() == before
+    sh('rm %s/nbt-aa-trip' % RAM)
+    with_car(lambda c: nn.install(c, lines.append, apps=list(nn.APPS), settings=True, data=DATA))
+    installed(RT + '/slot-a', part('slot'), 1)
+    installed(PL + '/NbtAndroidAuto', part('plugin'), 1)
+    installed(RT + '/hud264', part('hud264'), 1)
+    for a in nn.APPS:
+        installed(PL + '/' + a, part('apps/' + a), 1)
+        assert sh('cat %s/%s/armed' % (PL, a)) == '1\n'
+    assert sh('cat %s/slot %s/vid.dpi %s/car-gps-on %s/open-on-connect' % (RT, RT, RT, RT)) == 'a\n100\non\nalways\n'
+    assert sh('cat %s/hud264/cameras.bin' % RT).startswith('CAM3')
+    sh('test -e %s/cluster-off -a ! -e %s/NbtNext/new' % (RT, RW))
+    text = with_car(lambda c: nn.simple(c, 'status'))
+    assert 'slot from the next start a' in text and 'app FaultCodes: installed' in text, text
+    with_car(lambda c: nn.install(c, lines.append, data=DATA), 'undo first')
+    with_car(lambda c: nn.undo(c, lines.append))
+    assert tree() == before, tree()
+
+
+def t_used():
+    used_car()
+    before = tree()
+    a = sh('cd %s/slot-a && sha256sum *' % RT)
+    with_car(lambda c: nn.install(c, lines.append, apps=['BoostSport', 'GForce'], data=DATA))
+    assert sh('cat %s/slot' % RT) == 'b\n' and sh('cd %s/slot-a && sha256sum *' % RT) == a
+    installed(RT + '/slot-b', part('slot'), 1)
+    sh('test ! -e %s/BoostSport/own -a ! -e %s/BoostSport/proven' % (PL, PL))
+    with_car(lambda c: nn.undo(c, lines.append))
+    assert tree() == before, tree()
+
+
+def t_two_steps():
+    used_car()
+    before = tree()
+    with_car(lambda c: nn.install(c, lines.append, hud=False))
+    sh('test ! -e %s/cluster-off' % RT)
+    assert sh('cat %s/hud264/hud264' % RT) == 'oldhud\n'
+    sh('echo running=b > %s/nbt-aa-slot-info; touch %s/slot-b/proven' % (RAM, RT))        # the new version runs
+    assert 'AGAIN' in with_car(lambda c: nn.undo(c, lines.append))
+    assert sh('cat %s/slot' % RT) == 'a\n' and sh('ls %s/slot-b/boot.sh' % RT)
+    sh('echo running=a > %s/nbt-aa-slot-info' % RAM)
+    with_car(lambda c: nn.undo(c, lines.append))
+    assert tree() == before, tree()
+
+
+def t_apps_only():
+    empty_car()
+    before = tree()
+    text = with_car(lambda c: nn.install(c, lines.append, aa=False, apps=list(nn.APPS), engine='n55'))
+    assert 'left out' in text
+    sh('test ! -e %s/DpfStatus -a ! -e %s' % (PL, RT))
+    assert sh('cat %s/BoostAndTorque/dids %s/BoostSport/scales.cfg' % (PL, PL)) == '12 4205 0.078125 4201 0.0390625\nrpm=8000\nnm=600\n'
+    with_car(lambda c: nn.install(c, lines.append, aa=False, apps=['GForce'], engine='other'))      # once more: an update
+    with_car(lambda c: nn.undo(c, lines.append))
+    assert tree() == before, tree()
+
+
+def t_refusals():
+    used_car(running='a', chosen='b')
+    before = tree()
+    with_car(lambda c: nn.install(c, lines.append, data=DATA), 'restart the head unit first')
+    sh('mkdir %s/NbtAad' % PL)
+    with_car(lambda c: nn.install(c, lines.append, data=DATA), 'NbtAad')
+    sh('rmdir %s/NbtAad' % PL)
+    fake.damage = 'nbt_carplay'
+    used = with_car(lambda c: nn.install(c, lines.append, aa=False, apps=['GForce']))              # not that file: fine
+    with_car(lambda c: nn.undo(c, lines.append))
+    sh('echo a > %s/slot' % RT)
+    before = tree()
+    with_car(lambda c: nn.install(c, lines.append, data=DATA), 'bad copy: slot/nbt_carplay')
+    fake.damage = None
+    assert tree() == before, tree()
+    fake.cut = 'nbt_decoder'
+    with_car(lambda c: nn.install(c, lines.append, data=DATA), '')
+    fake.cut = None
+    assert sh('cat %s/slot %s/slot-b/version' % (RT, RT)) == 'a\nold-b\n'
+    with_car(lambda c: nn.undo(c, lines.append))                                                     # tidies up
+    assert tree() == before, tree()
+
+
+def t_rest():
+    used_car()
+    before = tree()
+    assert 'HUD test over' in with_car(lambda c: nn.hudtest(c, lines.append))
+    assert tree() == before, tree()
+    with tempfile.TemporaryDirectory() as d:
+        with_car(lambda c: nn.save_logs(c, lines.append, d + '/log.txt'))
+        assert 'AA/CarPlay: slot running a' in Path(d, 'log.txt').read_text()
+        Path(d, 'cameras.bin').write_bytes(b'nonsense')
+        with_car(lambda c: nn.install(c, lines.append, data=d), 'not in the right format')
+    assert tree() == before, tree()
+
+
+if __name__ == '__main__':
+    subprocess.run(['docker', 'rm', '-f', BOX], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(['docker', 'run', '-d', '--rm', '--name', BOX, IMAGE, 'sleep', '1800'], check=True, stdout=subprocess.DEVNULL)
+    fake = FakeCar(BOX)
+    files = nn.payload()[1]
+    try:
+        with tempfile.TemporaryDirectory() as DATA:
+            Path(DATA, 'cameras.bin').write_bytes(b'CAM3' + b'\0' * 700)
+            Path(DATA, 'sections.bin').write_bytes(b'SEC1' + b'\0' * 700)
+            for name, check in [('wrong password', t_password), ('a car with nothing on it, then undo', t_fresh),
+                                ('a car with AA/CarPlay, then undo', t_used), ('undo while the new version runs', t_two_steps),
+                                ('apps only, N55', t_apps_only), ('refusals, damaged file, lost connection', t_refusals),
+                                ('HUD test, logs, wrong camera file', t_rest)]:
+                go(name, check)
+    finally:
+        subprocess.run(['docker', 'rm', '-f', BOX], stdout=subprocess.DEVNULL)
+    print('all passed:', IMAGE)

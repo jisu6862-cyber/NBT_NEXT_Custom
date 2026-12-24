@@ -1,0 +1,31 @@
+#!/bin/sh
+# gcc / g++ for QNX 6.5 x86. Normal GCC arguments; -shared makes a library. C++ runs without exceptions, RTTI and
+# iostream (see README).
+S=/opt/qnx65
+case "$0" in *g++) CC=g++; CXX=1;; *) CC=gcc; CXX=;; esac
+GI=$(gcc -print-file-name=include)
+FL="-m32 -march=i686 -fno-stack-protector -fno-pie -fno-pic -fcf-protection=none -fno-asynchronous-unwind-tables
+ -fno-unwind-tables -ffunction-sections -fdata-sections -fno-math-errno -fno-builtin-sin -fno-builtin-cos -fno-builtin-sincos
+ -U__linux__ -U__linux -Ulinux -U__gnu_linux__ -U__unix__ -U__unix -Uunix -D__QNXNTO__ -D__QNX__ -D_QNX_SOURCE -D__LITTLEENDIAN__"
+INC="-nostdinc"
+if [ -n "$CXX" ]; then
+  FL="$FL -fno-exceptions -fno-rtti -fno-threadsafe-statics"
+  INC="-nostdinc -nostdinc++ -isystem $S/cxxcfg -isystem /usr/include/c++/12 -isystem /usr/include/i386-linux-gnu/c++/12
+   -isystem /usr/include/c++/12/backward"
+fi
+INC="$INC -isystem $S/include -isystem $GI"
+link=1; shared=
+for a in "$@"; do case "$a" in
+  -c|-S|-E|-M|-MM|--version|-v|-dump*|-print*) link=;;
+  -shared) shared=1;;
+esac; done
+[ -n "$shared" ] && FL="$FL -fPIC"
+[ -z "$link" ] && exec $CC $FL $INC "$@"
+LD="-nostdlib -no-pie -Wl,--hash-style=sysv -Wl,--build-id=none -Wl,-z,noexecstack -Wl,-z,norelro -Wl,-z,noseparate-code
+ -Wl,--gc-sections -L$S/lib"
+if [ -n "$shared" ]; then
+  [ -n "$CXX" ] && RT="$S/lib/cxxrtS.o -lcxxlite"
+  exec $CC $FL $INC $LD -Wl,-T,$S/lib/qnx-so.ld -Wl,-init,__qnx_so_init -Wl,-fini,__qnx_so_fini $S/lib/soinit.o "$@" $RT -lsocket -lm -lc -lgcc
+fi
+[ -n "$CXX" ] && RT=$S/lib/cxxrt.o && LITE=-lcxxlite
+exec $CC $FL $INC $LD -Wl,-dynamic-linker,/usr/lib/ldqnx.so.2 $S/lib/crt_qnx.o $RT "$@" $LITE -lsocket -lm -lc -lgcc

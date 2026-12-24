@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.log
+installer/payload/
+installer/my-data/
+nbt-next-log-*.txt
+known_hosts
+*_rsa
+*.pem

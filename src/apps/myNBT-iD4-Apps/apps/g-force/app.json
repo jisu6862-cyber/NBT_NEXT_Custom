@@ -1,0 +1,15 @@
+{
+  "name": "G-Force",
+  "description": "Lateral and longitudinal g, directional peaks, throttle, steering and brake contact.",
+  "image": "docs/images/g-force.png",
+  "order": 7,
+  "license": "GPL-3.0-only",
+  "installer": "installer/descriptor.js",
+  "authors": [
+    {
+      "name": "Kammelleon",
+      "github": "Kammelleon"
+    }
+  ],
+  "project": "https://github.com/Kammelleon/myNBT-iD4-Apps/tree/main/apps/g-force"
+}
