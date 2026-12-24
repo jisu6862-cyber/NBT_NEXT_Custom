@@ -1,6 +1,6 @@
 # 설치 프로그램
 
-차에 들어갈 파일은 `payload` 폴더에 있어야 해요 (저장소에는 없음, [만드는 방법](../docs/BUILD.md)).
+설치파일은 Install Folder - Instal launcher를 참조하세요
 
 ```
 pip install -r requirements.txt
