@@ -49,6 +49,18 @@ BMW 순정 **NBT 헤드유닛(x86, QNX)** 에 유선 **CarPlay / Android Auto**,
 
 HUD 그림은 프로그램이 실제로 보내는 도형을 PC에서 그린 것이고, 메뉴와 DPF 화면은 PC 에뮬레이터 화면이에요. 앱 미리보기 5장은 [myNBT-iD4-Apps](https://github.com/Kammelleon/myNBT-iD4-Apps)의 그림이에요.
 
+### 실제 차 시험 사진
+
+| 길안내 (12-15) | 과속카메라 표시 시험 (12-23) |
+|---|---|
+| ![HUD 길안내 사진](docs/images/car-hud-route-1215.png) | ![HUD 과속카메라 표시 시험 사진](docs/images/car-hud-camera-1223.png) |
+
+| 초기 길안내 비교 1 (12-02) | 초기 길안내 비교 2 (12-02) |
+|---|---|
+| ![초기 길안내 비교 사진 1](docs/images/car-route-1202-a.png) | ![초기 길안내 비교 사진 2](docs/images/car-route-1202-b.png) |
+
+만드는 중에 찍은 사진이라 지금 화면과 다를 수 있어요.
+
 ## 맞는 차
 
 - **NBT (x86, QNX 6.5)** 만 돼요. NBT EVO, CIC, MGU는 안 돼요. 설치 프로그램이 확인하고 멈춰요.
