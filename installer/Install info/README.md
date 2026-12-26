@@ -1,6 +1,6 @@
 # 설치 프로그램
 
-설치 파일은 이 폴더의 `Setup Launcher.7z`를 받으세요.
+설치 파일은 [위 폴더의 `Setup Launcher.7z`](../Setup%20Launcher.7z)를 받으세요.
 
 ```
 pip install -r requirements.txt

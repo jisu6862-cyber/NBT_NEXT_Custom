@@ -79,7 +79,7 @@ HUD 그림은 프로그램이 실제로 보내는 도형을 PC에서 그린 것�
 5. 자신의 차량을 선택하고 설치를 눌러주세요.
 6. 헤드유닛을 재시작하고, 처음 한 번은 2분 넘게 켜 두세요. **BACK을 길게** 누르면 CarPlay / Android Auto가 열려요. 앱은 차량 정보 메뉴에 있어요.
 
-명령줄로도 돼요. 자세한 것은 [installer/README.md](installer/README.md)를 보세요.
+명령줄로도 돼요. 자세한 것은 [installer/Install info/README.md](installer/Install%20info/README.md)를 보세요.
 
 ### 설치 프로그램이 지키는 것
 

@@ -6,7 +6,7 @@ Docker가 필요해요. QNX SDP는 쓰지 않아요. 헤더와 시작 코드는 
 2. HUD: `src/hud264`를 컨테이너의 `/w`에 두고 `sh /w/build-evo.sh`. 6WB용 카메라 프로그램은 `sh /w/build-feed.sh`. `build-evo.sh`의 결과를 512바이트 단위로 0으로 채우면 설치 파일의 `payload/hud264/hud264`가 돼요. 지금 배포된 6WA용 파일은 2026.12.25 소스로 만든 것이라, 지금 소스로 만들면 조금 달라요.
 3. CarPlay / Android Auto: `src/carplay-aa-build`의 `build.ps1`과 `get.sh`를 보세요. FFmpeg, mbedTLS, lwIP, Monocypher, opus, FAAD2는 원래 프로젝트에서 받아요.
 4. 앱: `src/apps/build-env/Dockerfile`로 환경을 만들고 `src/apps/nbt-next/build.sh`. 연결할 폴더는 파일 머리말에 있어요. 헤드유닛 라이브러리가 필요하고 저장소에는 없어요.
-5. 설치 파일 묶음: 만든 파일을 `installer/payload`에 아래처럼 놓고 `python installer/make_payload.py 2026.12.25`를 실행해요. 확인용 목록 `manifest.json`이 생겨요.
+5. 설치 파일 묶음: 만든 파일을 `installer/Install info/payload`에 아래처럼 놓고 `python "installer/Install info/make_payload.py" 2026.12.25`를 실행해요. 확인용 목록 `manifest.json`이 생겨요.
 
 | 폴더 | 내용 |
 |---|---|

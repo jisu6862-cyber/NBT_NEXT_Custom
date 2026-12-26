@@ -28,7 +28,7 @@ Based on myNBT-iD4-Apps by Kamil Bugla (Kammelleon), https://github.com/Kammelle
 - **Diesel values**: numbers and scales from FreZZZeR's nbtevo-diag (<https://github.com/FreZZZeR/nbtevo-diag>, Apache-2.0).
   **Regeneration request**: after `apps/hr_diesel/force.js` of Hubert-Rybak/bmw-apps
   (<https://github.com/Hubert-Rybak/bmw-apps>, MIT).
-- **Installer** (`installer/nbt_next_installer.py`): its SSH part follows `nbt_aa_installer.py`, Copyright (C) 2026
+- **Installer** (`installer/Install info/nbt_next_installer.py`): its SSH part follows `nbt_aa_installer.py`, Copyright (C) 2026
   JayJay3071 and the NBT Android Auto contributors, GPL-3.0-only. It uses paramiko (LGPL-2.1).
 
 ## Additional permission for the GPL-3.0-only files written here

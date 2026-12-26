@@ -2,7 +2,9 @@ __pycache__/
 *.pyc
 *.log
 installer/payload/
+installer/Install info/payload/
 installer/my-data/
+installer/Install info/my-data/
 nbt-next-log-*.txt
 known_hosts
 *_rsa
