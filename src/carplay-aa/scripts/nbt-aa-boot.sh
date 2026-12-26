@@ -19,6 +19,21 @@ V=`sed 1q $S/version 2>/dev/null`
 echo "version ${V:-unknown} (${S##*/})"
 # first (2026-12-06): disabled starts nothing, not even the shim's link for natp below
 if test -e $P/disabled; then echo 'disabled'; exit 0; fi
+# the head unit's MOST interface (2026-12-25): 4.4, but 4.3 on a firmware of 2012 (NBT_D12505I, F10), where nbt_knob,
+# nbt_cluster and nbt_hwvideo would wait for 4.4 for ever. The server's own line in the service broker's list says which
+# (one <id>; clients have two, waiting ones a -n- and the version they asked for). Up to 10 s for it to be there.
+SL='^ *[0-9][0-9]*  *[^ ][^ ]*  *<[0-9.]*>  *MOSTSubSystemIntel\.DSYSMOSTServer 4\.'
+i=0
+while test $i -lt 10; do
+  if grep "$SL" /srv/servicebroker >/dev/null 2>&1; then break; fi
+  sleep 1; i=$((i+1))
+done
+for x in 0 1 2 3; do
+  if grep "$SL$x" /srv/servicebroker >/dev/null 2>&1; then
+    export NBT_MOST_MINOR=$x
+    echo "MOST interface 4.$x"
+  fi
+done
 # CarPlay calls in the car's call audio (docs/CARPLAY.md): at every boot the shim is linked as natp's liba2i_client.so
 # (process manager link, memory only) before the starter launches natp, which waits for the HMI. Guard: a2i-shim.trying
 # is written before the link and removed once natp has run 60 s with the shim; still there at a boot (that boot did not
@@ -60,22 +75,7 @@ elif test -f $S/libnbt_a2i_shim.so; then
     rm -f $P/a2i-shim.trying
   fi
 fi
-# One service at a time: native_service's lock, with its pid in it (2026-12-13). A lock whose pid is gone was left by a
-# native_service that was killed or crashed (it removes the lock only when it ends normally): no service would start
-# again until a reboot. Its programs keep running without it (each in a process group of its own), so they are stopped
-# first; nbt_decoder stays, the next native_service takes it over (decoder.pid). A lock without a pid (an older
-# native_service) counts as running, as before.
-if test -e $R/service.lock; then
-  pid=`cat $R/service.lock 2>/dev/null`
-  case "$pid" in
-    ''|*[!0-9]*) echo 'service already running (lock)'; exit 0 ;;
-  esac
-  if kill -0 $pid 2>/dev/null; then echo "service already running (lock, pid $pid)"; exit 0; fi
-  echo "service.lock left by native_service pid $pid, which is gone: its programs stopped, the lock removed"
-  slay -f -Q oneplus_native nbt_carplay nbt_knob nbt_hwvideo decode_runner fifo_http accessory_window 2>/dev/null
-  sleep 1
-  rm -f $R/service.lock
-fi
+if test -e $R/service.lock; then echo 'service already running (lock)'; exit 0; fi
 mkdir -p $R
 chmod 700 $R
 for f in native_service oneplus_native nbt_knob nbt_hwvideo decode_runner accessory_window fifo_http; do
@@ -172,6 +172,15 @@ else
   rm -f /fs/ram3/nbt-aa-logging
 fi
 export NBT_AA_VERSION="${V:-unknown}" NBT_AA_SLOT="${S##*/}"
+# music source (2026-12-25): this native_service does not know the settings page's "Audio source" yet, but leaves variables
+# set here alone. The 2012 software of the F10 refuses F3 and F6 ("ERROR 42"): with b8 in the file Android Auto's music goes
+# over the prompts' connection b8, which it takes (aa_media_out.cpp, g_musicB8; the car's own source is muted meanwhile).
+AS=`cat $P/audio-source 2>/dev/null`
+if test "$AS" = f6 -o "$AS" = b8; then
+  export NBT_AUX_SOURCE=f6 NBT_AA_MEDIA_OUT=input_stereo_1 NBT_AUX_OPENS_AA=0
+  test "$AS" = b8 && export NBT_AA_MUSIC_B8=1
+  echo "audio source $AS (audio-source)"
+fi
 cd $R
 NBT_VID_DPI=$DPI NBT_VID_INSETS=0,180,0,0 LD_LIBRARY_PATH=/opt/mm/lib:/opt/mm/lib/cinemo:/lib:/usr/lib ./native_service </dev/null >$NL 2>&1 &
 echo "native_service started pid=$!"
@@ -201,6 +210,43 @@ if test -f $S/nbt_cluster -a ! -e $P/cluster-off; then
   fi
   echo 'cluster guidance started'
 fi
+
+# hud264 (added 2026-12-10, not part of the package): Android Auto guidance on the 6WA head-up display. Started once the
+# first session runs, from a copy in RAM; one waiter per boot, and the ctl script starts no second copy. Keep cluster-off:
+# nbt_cluster draws into the same fields (not with hud-6wb, a 6WB: there nbt_cluster draws and hud264 only feeds it cameras). Disable: touch $P/hud264.off
+if test -f $P/hud264/hud264 -a ! -e $P/hud264.off && mkdir /fs/ram3/hud264 2>/dev/null; then
+  cp $P/hud264/hud264 $P/hud264/hud264-ctl.sh /fs/ram3/hud264/ && chmod 700 /fs/ram3/hud264/hud264 /fs/ram3/hud264/hud264-ctl.sh
+  (while ! grep -q -e state=waiting_for_phone -e state=connecting -e state=running /fs/ram3/nbt-aa-state 2>/dev/null; do sleep 3; done
+   sleep 5
+   sh /fs/ram3/hud264/hud264-ctl.sh start) </dev/null >/fs/ram3/hud264-start.log 2>&1 &
+  echo 'hud264: waits for the first session'
+fi
+# early proof (added 2026-12-11, not part of the package): a start that reached the phone wait and then ran 20 s more
+# is not a broken slot, even when the head unit goes back to sleep before the plugin's 2 minutes (a wake-up with the
+# ignition off left 'unproven' on 12-10 and 12-11, and with no second slot Android Auto stayed off). Only this slot's
+# own mark, and only if it is not newer than this start (an install's mark for a new version is kept). Once per boot.
+# 2026-12-11 15:23 it happened again: the head unit went to sleep 10 s after the phone wait, before the 20 s. So a version
+# this block has proven once ($P/early-proven-version) is cleared at once at the next start; a new version still has to
+# reach the phone wait (or a connection) and run 20 s more, and is then written there.
+# Off: touch $P/early-proven.off (the plugin's 2-minute rule alone, as shipped)
+if test -e $S/unproven -a ! -e $P/early-proven.off && mkdir /fs/ram3/nbt-aa-early-proven 2>/dev/null; then
+  touch /fs/ram3/nbt-aa-early-proven/stamp
+  if test -n "$V" -a "`sed 1q $P/early-proven-version 2>/dev/null`" = "$V"; then
+    rm -f $S/unproven && echo "`date +%T` early proof: version $V proven before, the slot's unproven mark removed at once"
+  else
+    (n=0
+     while test $n -lt 40 && ! grep -q -e state=waiting_for_phone -e state=connecting -e state=running /fs/ram3/nbt-aa-state 2>/dev/null; do sleep 3; n=$((n+1)); done
+     if test $n -lt 40; then
+       sleep 20
+       if test -e $S/unproven && ! test $S/unproven -nt /fs/ram3/nbt-aa-early-proven/stamp; then
+         rm -f $S/unproven && echo "`date +%T` early proof: the slot's unproven mark removed"
+         test -n "$V" && echo "$V" > $P/early-proven-version
+       fi
+     fi) </dev/null >>$LOG 2>&1 &
+    echo 'early proof: waits for the phone wait'
+  fi
+fi
+# end of the 2026-12-11 additions
 
 # optional passive MOST trace of the cluster graphics terminal (FBlock 0x82) right after the start, when the NBT creates
 # its drawing instances (touch $P/trace-most; writes $L/most-boot-82.txt, 4 minutes, observe only)

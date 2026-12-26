@@ -205,8 +205,20 @@ private:
     Result sendLanes(const NavView& v);
 #ifdef HUD264
     Result sendPanel(const NavView& v);      // the section's average when it changes (main/cam_panel.hpp)
+    // The colour picture (main/sign_pic.hpp): which kind is due for this limit (0 = none), its calls, taking it down.
+    int colourDue(int limit) const;
+    void appendColour(hudterm::Batch& b, int mode, int limit, const HudTexts& t) const;
+    void appendColourLeave(hudterm::Batch& b, bool toFrame) const;
+    bool colourMayBeUp() const;
+    Result showColour(const NavView& v, int mode, int limit, const HudTexts& t, bool isNew, uint32_t epoch);
 #endif
 
+#ifdef HUD264
+    int colour_;             // the colour picture on show (sign_pic.hpp kPic...), 0 = none
+    bool colour_left_;       // one may still be up (a run before this one, or work dropped)
+    bool colour_off_;        // refused: polygons for the rest of this run
+    uint32_t colour_refusals_;
+#endif
     hudterm::Port& port_;
     hudterm::HudProfile p_;
     hudterm::HudProfile base_;   // as given: each measurement is fitted from it, not from the last fit

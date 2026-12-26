@@ -178,6 +178,12 @@ bool g_ready = false;              // b8 built: the prompt output may take them,
 const char* const kVoice = "/fs/ram3/nbt-aa-voice";
 const long long kVoiceQuietMs = 0;
 bool g_voiceMedia = false;         // media goes to the prompt output, under g_mx
+// Music over b8 (2026-12-25, own F10 with the 2012 software NBT_D12505I: it refuses f3 and f6 as a source, "ERROR 42", but
+// builds b8): with NBT_AA_MUSIC_B8=1 the phone's music goes to the prompt output as well whenever it plays, so the car's own
+// source is muted meanwhile and comes back kMusicQuietMs after the last music. A source the driver picks meanwhile wins:
+// the music leaves b8 until it has stopped once.
+bool g_musicB8 = false;
+const long long kMusicQuietMs = 1500;
 
 int streamFor(uint8_t ch) { return ch == 9 ? S_MEDIA : ch == 8 ? S_GUIDE : ch == 16 ? S_SYSTEM : -1; }
 
@@ -433,7 +439,13 @@ void mixPrompt(int16_t* o, size_t frames) {
                     ml = (int)(ml * g_overLevel * g_overFade);
                     mr = (int)(mr * g_overLevel * g_overFade);
                 }
-            } else if (g_voiceMedia) g_s[S_MEDIA].take(ml, mr);
+            } else if (g_voiceMedia && g_s[S_MEDIA].take(ml, mr) && g_musicB8) {   // under the guidance, as in mixMain
+                double under = g || !g_s[S_GUIDE].waiting ? (g_voiceNow ? NAV_MUSIC_OTHER : g_navMusic / 100.0) : 1.0;
+                if ((s || !g_s[S_SYSTEM].waiting) && under > NAV_MUSIC_OTHER) under = NAV_MUSIC_OTHER;
+                g_overLevel = nav_music_step(g_overLevel, under);
+                ml = (int)(ml * g_overLevel);
+                mr = (int)(mr * g_overLevel);
+            }
         }
         int l = gl + sl + ml, r = gr + sr + mr;
         g_promptLim.process(l, r, gain);
@@ -690,6 +702,10 @@ void* promptWriter(void*) {
     raisePriority("prompt");
     bool requested = false, gaveUp = false, overFailed = false, separate = true;
     long long requestedAt = 0, releasing = 0, lastPrompt = 0, nextCheck = 0, nextSet = 0, lastVoiceMedia = 0;
+    long long lastMedia = -kMusicQuietMs;        // g_musicB8: when music last came
+    unsigned long long mediaIn = 0;
+    int musicSrc = -1;
+    bool musicOff = false, byMusic = false;      // the driver picked another source / b8 is held for the music
     while (!g_stop) {
         const long long now = nowMs();
         if (now >= nextCheck) {
@@ -707,10 +723,28 @@ void* promptWriter(void*) {
             const Stream& s = g_s[S_SYSTEM];
             const Stream& m = g_s[S_MEDIA];
             if (voice || m.count) lastVoiceMedia = now;   // sound queued, not just a started stream
+            if (m.in != mediaIn) { mediaIn = m.in; lastMedia = now; }
+            const bool quiet = now - lastMedia >= kMusicQuietMs;
+            if (quiet) musicOff = false;
+            if (src != musicSrc) {
+                if (byMusic && src >= 0 && musicSrc >= 0) {
+                    musicOff = true;
+                    printf("AA_MEDIA_OUT source %04x picked: the music leaves b8\n", src);
+                }
+                musicSrc = src;
+            }
+            const bool music = g_musicB8 && !onAa && !quiet && !musicOff && g_elsewhere;
+            if (music && !byMusic) {
+                byMusic = g_voiceMedia = true;
+                printf("AA_MEDIA_OUT music while source %04x plays: over b8\n", src < 0 ? 0xffff : src);
+            } else if (byMusic && !music) {
+                byMusic = g_voiceMedia = false;
+                printf("AA_MEDIA_OUT music over b8 ends\n");
+            }
             if (voice && !onAa && !g_voiceMedia) {
                 g_voiceMedia = true;
                 printf("AA_MEDIA_OUT Google Assistant while source %04x plays: media over b8 too\n", src < 0 ? 0xffff : src);
-            } else if (g_voiceMedia && (onAa || now - lastVoiceMedia >= kVoiceQuietMs)) {
+            } else if (g_voiceMedia && !byMusic && (onAa || now - lastVoiceMedia >= kVoiceQuietMs)) {
                 g_voiceMedia = false;     // back to the main output
                 printf("AA_MEDIA_OUT Google Assistant over: media back on the main output\n");
             }
@@ -750,6 +784,7 @@ void* promptWriter(void*) {
                 if (!ready && !releasing && now - requestedAt > wait && !gaveUp) {
                     gaveUp = true;            // no b8: the main output takes the prompt (over our own source: mixed,
                     if (g_over) overFailed = true;   // from now on; over another one inaudible, but no stall)
+                    if (byMusic) { musicOff = true; byMusic = g_voiceMedia = false; }
                     g_elsewhere = g_over = false;
                     printf("AA_MEDIA_OUT b8 not built within %lld ms: prompt on the main output\n", wait);
                 }
@@ -825,6 +860,7 @@ bool start(const char* endpoint) {
         printf("AA_MEDIA_OUT 48 -> 44.1 kHz by a straight line (%s)\n", g_hqrs_off ? "audio-linear" : "no filter table");
     hqrs_table(16000, kRate);
     if (const char* a = getenv("NBT_AUX_SOURCE")) if (*a) g_aaSource = (unsigned)strtoul(a, 0, 16);
+    if (const char* a = getenv("NBT_AA_MUSIC_B8")) g_musicB8 = *a == '1';
     g_stop = false;
     if (pthread_create(&g_mainThread, 0, mainWriter, 0)) {
         printf("AA_MEDIA_OUT no writer thread\n");

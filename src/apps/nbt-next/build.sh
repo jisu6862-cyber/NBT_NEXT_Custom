@@ -12,8 +12,10 @@ export NBT_QNX650=/sdp QNX_CONFIGURATION=/sdp PYTHONDONTWRITEBYTECODE=1 PYTHONPA
 # FreeType cannot read the fonts through the Windows folder mount: build in a copy inside the container
 rm -rf /w; mkdir /w; cp -r /m/. /w/; rm -rf /w/build
 # this car's changes to myNBT's files (n47/, 12-18): Boost and Torque reads boost under F303 (N47 DDE7); Trip and Fuel
-# follows iDrive's consumption unit and has a 50 L tank
-cp -r /d/n47/apps/. /w/apps/
+# follows iDrive's consumption unit and has a 50 L tank; TANK=70 before the command makes it 70 L
+cp -r /d/n47/apps/. /w/apps/; cp -r /d/n47/platform/. /w/platform/   # the MOST interface version of older head units
+export TANK=${TANK:-50}
+sed -i "s/tank_litres = 50 /tank_litres = $TANK /" /w/apps/trip-and-fuel/page/models.hpp
 cd /w
 apps=${@:-$MYNBT $OURS}
 for app in $apps; do rm -rf /d/out/$app; done

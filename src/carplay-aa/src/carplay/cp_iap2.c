@@ -1589,7 +1589,7 @@ int iap2_run(const struct iap2_io* io, const struct iap2_carplay* cp, int mode)
     }
     r = l->authenticated ? 0 : -1;
     if (l->pos.ring)
-        munmap((void*)l->pos.ring, CAR_RING_SIZE);
+        munmap((void*)l->pos.ring, l->pos.ring_size);
     while (l->queued)
         free(l->queue[--l->queued]);
     free(l);

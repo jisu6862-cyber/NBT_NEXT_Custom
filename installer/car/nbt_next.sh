@@ -1,7 +1,9 @@
 #!/bin/sh
 # NBT NEXT Custom, the head unit's side of the installer (nbt_next_installer.py sends it and the files, then runs it).
-#   status | check aa hud|nohud | check apps | verify | install-aa hud|nohud | install-apps App... | undo-aa | undo-apps
-#   hudtest | settings | logs | reset
+#   status | check aa | check apps | verify | install-aa hud|hudwb|nohud | install-apps App... | undo-aa | undo-apps
+#   hudtest [hudwb] | settings | logs | reset
+# hud: 6WA cluster and HUD (hud264 draws, no nbt_cluster); hudwb: 6WB cluster and HUD (nbt_cluster draws, hud264 --feed
+# gives it the cameras: package file hud-6wb)
 # Rules: every file is checked (cksum) before anything is moved; what was there is kept in $D/backup; the Android Auto /
 # CarPlay slot that runs now is never touched; the choice of the slot comes last. No here-documents, printf, head or tr:
 # the head unit's shell and tools do not have them. ("stop" is an alias of ksh: not used as a name.)
@@ -13,6 +15,7 @@ L=$P/NbtAndroidAuto
 D=$W/NbtNext
 N=$D/new
 B=$D/backup
+G=${NN_RULES:-/opt/hmi/data/ro/app/hmigenengine/hmigen_generationrules.pbg}
 APPS="AccelerationTimer BoostSport GForce TripAndFuel BoostAndTorque DpfStatus FaultCodes"
 
 sum() { set -- $(cksum "$1" 2>/dev/null); echo "$1 $2"; }
@@ -57,9 +60,10 @@ check() {
     moving && refuse "the car is moving"
     if test "$1" = aa; then
         for q in $P/NbtAad /opt/hmi/ID5/data/ro/Plugins/NbtAad; do test -d $q && refuse "another Android Auto solution (NbtAad) is installed: remove it first"; done
-        test -e $D/aa-state && refuse "AA/CarPlay of this installer is there already: undo first"
         test -x /opt/mm/bin/NmeCmdLine -o -n "$NN_TEST" || refuse "Cinemo (NmeCmdLine) is not there: this head unit is not supported"
-        if test -e $T/slot; then
+        if test -e $D/aa-state; then
+            :                                                    # put in by this installer: update_aa
+        elif test -e $T/slot; then
             x=$(runs); w=$(want)
             test -f $L/libNbtAndroidAuto.so || refuse "the loader of the installed AA/CarPlay is missing"
             test -n "$x" || refuse "AA/CarPlay has not started since the head unit came up: restart it, open it once"
@@ -89,17 +93,76 @@ verify() {   # $N/sums: "crc size mode path"; every file must be there and the s
     echo "$n files arrived right"
 }
 
+old_idrive() { test -f $G && ! grep CarSharing $G >/dev/null 2>&1 && grep Multimedia $G >/dev/null 2>&1; }
+
+menu_type() {   # an older iDrive (2012) does not know "CarSharing" and shows us under the vehicle's items: Multimedia there
+    old_idrive || return 0
+    sed 's/applicationType="CarSharing"/applicationType="Multimedia"/' $N/slot/NbtAndroidAuto.xml > $N/xml && grep 'applicationType="Multimedia"' $N/xml >/dev/null || return 1
+    cat $N/xml > $N/slot/NbtAndroidAuto.xml && echo "menu: Multimedia (older iDrive)"
+}
+
+renew() {   # renew FROM TO: only files that differ; the old ones go to $B/aa/old. mv, never cp: a running file stays whole
+    for q in $1/*; do                                            # not ls: the head unit's shows . and .. too
+        q=${q##*/}
+        test "$(sum $1/$q)" = "$(sum $2/$q)" && continue
+        test ! -f $2/$q || mv -f $2/$q $B/aa/old/$q || return 1
+        mv $1/$q $2/$q || { mv -f $B/aa/old/$q $2/$q; return 1; }
+        echo "  new: $q"
+    done
+}
+
+flag() {   # flag NAME [TEXT]: a settings file this car does not have yet; undo takes it away again
+    test -e $T/$1 && return 0
+    mkdir -p $B/aa && echo "$2" > $T/$1 && touch $B/aa/made-$1
+}
+
+flags() {
+    if test $mode = hudwb; then
+        flag cluster-6wb && flag hud-6wb || return 1
+        if test -e $T/cluster-off; then mkdir -p $B/aa && mv $T/cluster-off $B/aa/cluster-off || return 1; fi
+    fi
+    if old_idrive; then flag option-settings || return 1; fi     # OPTION opens our settings page itself
+}
+
+put_hud() {   # the HUD folder: new files into ours, or ours in place of one from before this installer
+    if test -e $B/aa/made-hud264 -a -d $T/hud264; then renew $N/hud264 $T/hud264; return $?; fi
+    mkdir -p $B/aa || return 1
+    if test -d $T/hud264; then mv $T/hud264 $B/aa/hud264 || return 1; fi
+    touch $B/aa/made-hud264 && mv $N/hud264 $T/hud264
+}
+
+update_aa() {   # installed by this installer before: the same slot, settings and pairings stay
+    y=$(sed -n 's/.* to=\([ab]\) .*/\1/p' $D/aa-state); m=$(sed -n 's/.* mode=\([a-z]*\).*/\1/p' $D/aa-state)
+    test -n "$y" -a -f $T/slot-$y/boot.sh || refuse "$D/aa-state does not fit: undo first"
+    test $m = $mode -o $m$mode = nohudhudwb || refuse "installed before with \"$m\", now \"$mode\": undo first"
+    rm -rf $B/aa/old; mkdir -p $B/aa/old || refuse "no backup folder"
+    renew $N/slot $T/slot-$y || refuse "a file was not written: run the installation once more"
+    if test $m = hudwb -o $m = nohud -a $mode = hudwb; then
+        put_hud && flags || refuse "a file was not written: run the installation once more"
+        sed "s/mode=$m/mode=$mode/" $D/aa-state > $D/aa-state.tmp && mv -f $D/aa-state.tmp $D/aa-state || refuse "not written: run the installation once more"
+    else
+        test $mode = nohud || renew $N/hud264 $T/hud264 || refuse "a file was not written: run the installation once more"
+        flags || refuse "a file was not written: run the installation once more"
+    fi
+    test -f $B/aa/old/libNbtAndroidAutoMain.so && rm -f $T/slot-$y/proven
+    echo "AA/CarPlay in slot $y is up to date. Used from the next start of the head unit."
+}
+
 install_aa() {
     mode=$1
     test -f $N/slot/boot.sh -a -f $N/plugin/libNbtAndroidAuto.so || refuse "the AA/CarPlay files did not arrive"
     sh -n $N/slot/boot.sh || refuse "boot.sh is not right"
     test $mode = nohud || test -f $N/hud264/hud264 || refuse "the HUD files did not arrive"
+    menu_type || refuse "the menu file could not be fitted"
+    if test -e $D/aa-state; then update_aa; return 0; fi
     rm -rf $B/aa; mkdir -p $B/aa || refuse "no backup folder"
     if test ! -e $T/slot; then                                   # nothing there yet: slot a, the loader comes last
         echo "from=none to=a mode=$mode" > $D/aa-state
         ok=1
         mkdir -p $T $P && chmod 700 $T && mv $N/slot $T/slot-a || ok=0
         test $ok = 1 && test $mode = hud && { mv $N/hud264 $T/hud264 && touch $T/cluster-off || ok=0; }
+        test $ok = 1 && test $mode = hudwb && { put_hud || ok=0; }
+        test $ok = 1 && { flags || ok=0; }
         test $ok = 1 && { cp $N/rt/carplay.oem-icon.png $T/ && echo 100 > $T/vid.dpi && echo on > $T/car-gps-on && echo a > $T/slot || ok=0; }
         test $ok = 1 && { mv $N/plugin $L || ok=0; }
         test $ok = 1 || { echo "FAILED: run undo now"; exit 1; }
@@ -117,6 +180,8 @@ install_aa() {
         if test -d $T/hud264; then mv $T/hud264 $B/aa/hud264 || ok=0; fi
         test $ok = 1 && { touch $B/aa/made-hud264; mv $N/hud264 $T/hud264 && touch $T/cluster-off || ok=0; }
     fi
+    test $ok = 1 && test $mode = hudwb && { put_hud || ok=0; }
+    test $ok = 1 && { flags || ok=0; }
     # the first loader with slots (2026-12-09) does not know "proven": the newer one takes its place
     if test "$(sum $L/libNbtAndroidAuto.so)" = "942356376 5031"; then
         cp $L/libNbtAndroidAuto.so $B/aa/loader.so && cp $N/plugin/libNbtAndroidAuto.so $L/libNbtAndroidAuto.so.tmp && chmod 755 $L/libNbtAndroidAuto.so.tmp && mv -f $L/libNbtAndroidAuto.so.tmp $L/libNbtAndroidAuto.so || echo "loader: left as it was"
@@ -145,7 +210,8 @@ undo_aa() {
     if test ! -e $B/aa/half; then
         echo $x > $T/slot.tmp && mv -f $T/slot.tmp $T/slot || exit 1
         test -e $B/aa/made-cluster-off && rm -f $T/cluster-off
-        test -e $B/aa/made-car-gps-on && rm -f $T/car-gps-on
+        for q in car-gps-on cluster-6wb hud-6wb option-settings; do test -e $B/aa/made-$q && rm -f $T/$q; done
+        test -e $B/aa/cluster-off && mv $B/aa/cluster-off $T/cluster-off
         test -e $B/aa/made-hud264 && rm -rf $T/hud264
         test -d $B/aa/hud264 && test ! -d $T/hud264 && mv $B/aa/hud264 $T/hud264
         test -e $B/aa/loader.so && cp $B/aa/loader.so $L/libNbtAndroidAuto.so.tmp && chmod 755 $L/libNbtAndroidAuto.so.tmp && mv -f $L/libNbtAndroidAuto.so.tmp $L/libNbtAndroidAuto.so
@@ -202,15 +268,31 @@ done)      # tidy up; $D goes when nothing is left to undo
     rm -rf $N
     rmdir $B/apps $B/aa $B $D/apps 2>/dev/null
     test -e $D/aa-state -o -d $D/apps -o -d $B || rm -rf $D ;;
-hudtest)   # parked, about 100 s, nothing stays
+hudtest)   # parked, about 100 s, nothing stays; hudwb: the new nbt_cluster in place of the running one
     moving && refuse "the car is moving"
     trap '' 1 13
     verify
     c=0; test -f $R/hud264/hud264-ctl.sh && { c=1; sh $R/hud264/hud264-ctl.sh stop; }
-    LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib $N/hud264/hud264 --env /nonexistent --panel-test </dev/null >$N/log 2>&1 &
+    export LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib
+    w=0; feed=; k=
+    if test "$1" = hudwb; then
+        for x in 0 1 2 3; do                                     # as boot.sh: which MOST interface this head unit has
+            grep "^ *[0-9][0-9]*  *[^ ][^ ]*  *<[0-9.]*>  *MOSTSubSystemIntel\.DSYSMOSTServer 4\.$x" /srv/servicebroker >/dev/null 2>&1 && export NBT_MOST_MINOR=$x
+        done
+        feed="--feed $R/nbt-aa-hudfeed"
+        test -z "$NN_TEST" && slay nbt_cluster 2>/dev/null && { w=1; sleep 2; }
+        $N/slot/nbt_cluster --6wb </dev/null >$N/clog 2>&1 &
+        k=$!
+    fi
+    $N/hud264/hud264 --env /nonexistent $feed --panel-test </dev/null >$N/log 2>&1 &
     p=$!
     sleep ${NN_TEST_S:-102}
     kill $p 2>/dev/null; sleep 3; kill -9 $p 2>/dev/null
+    if test -n "$k"; then
+        kill $k 2>/dev/null; sleep 2; kill -9 $k 2>/dev/null
+        test $w = 1 && (cd $R/nbt-aa-native && ./nbt_cluster --6wb </dev/null >$R/nbt-cluster.log 2>&1 &)
+        grep -v "^\[most" $N/clog | tail -60
+    fi
     test $c = 1 && sh $R/hud264/hud264-ctl.sh start
     tail -40 $N/log
     echo "HUD test over: nothing was installed" ;;
@@ -222,7 +304,7 @@ settings)  # only what this car has not set yet
     done ;;
 logs)
     show
-    for f in $R/nbt-aa-boot.log $R/nbt-aa-plugin.log $R/nbt-aa-state $R/hud264-start.log $R/nbt-aa-native/native.log $R/nbt-aa-native/knob.log $R/hud264/drive.log $R/hud264/watch.log $P/DpfStatus/regen-log.txt; do
+    for f in $R/nbt-aa-boot.log $R/nbt-aa-plugin.log $R/nbt-aa-state $R/hud264-start.log $R/nbt-aa-native/native.log $R/nbt-aa-native/knob.log $R/nbt-cluster.log $R/nbt-aa-hudfeed $R/hud264/drive.log $R/hud264/watch.log $P/DpfStatus/regen-log.txt; do
         test -f $f && { echo "##### $f"; tail -400 $f; }
     done
     for k in carplay nbt_decoder capture; do

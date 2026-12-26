@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // select the installed digit, caption and bar images for each reading
 // nbt_aa (2026-12-18): models 31 and 71 (the backdrops, which carry the unit labels and the bar scales) now change with
-// iDrive's consumption unit, and the tank bar runs to 50 L (this car's tank, user).
+// iDrive's consumption unit, and the tank bar runs to the car's tank size: 50 L, or TANK=70 for build.sh (user).
 #ifndef APPS_TRIP_AND_FUEL_PAGE_MODELS_HPP
 #define APPS_TRIP_AND_FUEL_PAGE_MODELS_HPP
 #include "apps/trip-and-fuel/page/values.hpp"

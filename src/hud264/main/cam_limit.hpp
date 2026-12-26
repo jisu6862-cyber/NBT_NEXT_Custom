@@ -40,7 +40,7 @@ inline void offsetM(const Fix& a, const Fix& b, double& e, double& n) {
 // "CAM2" (camdb/pack.py, 2026-12-11): the same 12 bytes with {u16 limit, u8 kind, u8 zone} in place of the u32 limit, so
 // a CAM1 file reads as kind 0, zone 0.
 // "CAM3" (camdb/pack_evo.py, 2026-12-23): 16 bytes, the CAM2 ones and {u16 heading, u16 points}: the direction of travel the
-// camera watches (degrees clockwise from north, 0xFFFF = not known), and how many points of the road that
+// camera watches (degrees clockwise from north, 0xFFFF = not known), from the EVO map, and how many points of the road that
 // leads to it follow the cameras: u32 number of points, then per camera in the same order, going back from the camera,
 // {i16 metres east, i16 metres north of the camera, u16 metres of road to the camera, u16 bulge}: how far the road's curve may
 // stand from the straight line to the point before. A camera with a road counts only for a car on that road.
@@ -276,7 +276,7 @@ private:
 //   - the ones coming closer, nearest first, are slots 1..4;
 //   - announced: the first slot within 1 km at 80 km/h and more (30 and 50 limits left out then: side roads, school zones
 //     beside a fast road). By the road's limit (user 2026-12-24): 600 m up to 80, 1 km at 90, 1.1 km from 100. Once announced it stays until it is passed or more than kHoldM away.
-// Either carriageway's camera can come closer with the police list (no usable direction); with a CAM3 list only one
+// Either carriageway's camera can come closer with the police list (no usable direction); with the EVO map's (CAM3) only one
 // that watches the car's direction.
 class CamRank {
 public:
@@ -335,7 +335,7 @@ public:
                     const double along = e * he + n * hn, side = fabs(e * hn - n * he);
                     s.closer = db_.facing(i, he, hn) && s.rate > 0.3 * v_ && along > 0 && side <= (kSideM > 0.15 * along ? kSideM : 0.15 * along);
                 }
-                if (db_.hasRoad(i)) {                                  // a CAM3 list: on its road twice in a row, and going
+                if (db_.hasRoad(i)) {                                  // the EVO map: on its road twice in a row, and going
                     const double r = course && d <= kFarM + 100 ? db_.onRoad(i, -e, -n, he, hn) : -1;
                     s.roadNow = r >= 0;
                     s.on = s.roadNow ? (p.on < 0 ? 1 : p.on < 9 ? p.on + 1 : 9) : p.on > 0 ? -1 : p.on < 0 && p.on > -6 ? p.on - 1 : 0;

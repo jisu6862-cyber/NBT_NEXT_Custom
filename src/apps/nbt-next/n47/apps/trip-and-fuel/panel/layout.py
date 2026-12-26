@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Trip and Fuel image database and Classic component positions
+import os
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -9,10 +10,12 @@ from sport_panel import Panel as SportPanel
 
 
 # nbt_aa (2026-12-18): iDrive's consumption unit (CDS code 1-4, see page/values.hpp) picks the backdrop, so its label
-# and the consumption scale match; the tank scale is this car's 50 L (user)
+# and the consumption scale match; the tank scale is the car's, 50 L unless
+# build.sh runs with TANK=70 (user); a multiple of 10
 UNITS = {1: ("L/100 KM", ["0", "5", "10", "15", "20+"]), 2: ("MPG", ["0", "20", "40", "60", "80+"]),
          3: ("MPG", ["0", "20", "40", "60", "80+"]), 4: ("KM/L", ["0", "10", "20", "30", "40+"])}
-TANK = ["0", "10", "20", "30", "40", "50 L"]
+LITRES = int(os.environ.get("TANK") or 50)
+TANK = [str(n) for n in range(0, LITRES, 10)] + ["%d L" % LITRES]
 
 
 def backdrop(code=1):

@@ -17,6 +17,7 @@
 #include "nbt_paths.hpp"
 #ifdef HUD264
 #include "cam_panel.hpp"   // hud264 2026-12-11: the camera's limit as a red ring in the picture
+#include "sign_pic.hpp"    // hud264 2026-12-24: the sign in its own colours
 #endif
 
 namespace nbt {
@@ -115,7 +116,11 @@ void addHides(Batch& b, const HudProfile& p) {
 }
 
 Hud6waDisplay::Hud6waDisplay(Port& port, const HudProfile& p, bool shadow, unsigned maxBatch)
-    : port_(port), p_(p), base_(p), shadow_(shadow), limit_(maxBatch), look_off_(false), far_unfit_(false),
+    :
+#ifdef HUD264
+      colour_(0), colour_left_(true), colour_off_(false), colour_refusals_(0),
+#endif
+      port_(port), p_(p), base_(p), shadow_(shadow), limit_(maxBatch), look_off_(false), far_unfit_(false),
       log_fn_(NULL), log_user_(NULL), sent_any_(false), fresh_(true),
       redraw_(false), held_(false), claim_(true), visible_(p.bufB), epoch_(0), measured_w_(0), measured_h_(0),
       far_field_(NULL), barRange_(0), barLevel_(-1), laid_out_(false), layout_type_(0), has_layout_(false),
@@ -142,6 +147,10 @@ void Hud6waDisplay::log(const char* fmt, ...) {
 ClusterDisplay::Result Hud6waDisplay::health(uint32_t* epoch) {
     if (claim_ && !shadow_ && port_.status() == kNavActive && port_.claim()) {
         log("a quiet navigation still held the HUD: taken for our new guidance, drawn afresh");
+#ifdef HUD264
+        if (colour_) colour_left_ = true;
+        colour_ = 0;
+#endif
         redraw_ = true;
         fresh_ = true;
         if (far_panel_) far_left_ = true;
@@ -154,6 +163,16 @@ ClusterDisplay::Result Hud6waDisplay::health(uint32_t* epoch) {
     if (st == kFailed) return kRejected;
     if (st == kOffline) return kLink;
     takeMeasure();
+#ifdef HUD264
+    if (port_.pictureRefusals() != colour_refusals_) {
+        colour_refusals_ = port_.pictureRefusals();
+        if (!colour_off_ && picMode()) {
+            colour_off_ = true;
+            log("the HUD refused the colour picture: the one-colour sign for the rest of this run");
+            if (colour_ && !shadow_) { redraw_ = true; fresh_ = true; }
+        }
+    }
+#endif
     // The cluster refused a street or idle text: when it carried letters beyond ASCII, its font lacks them. Send the
     // texts again in Latin letters, for the rest of this run (the font does not change).
     uint16_t refusedHandle = 0;
@@ -171,6 +190,10 @@ ClusterDisplay::Result Hud6waDisplay::health(uint32_t* epoch) {
     }
     if (st == kReady && sent_any_ && !shadow_ && e != epoch_ && !redraw_) {
         log("the cluster may have lost what we drew: drawing it again");
+#ifdef HUD264
+        if (colour_) colour_left_ = true;
+        colour_ = 0;
+#endif
         redraw_ = true;
         fresh_ = true;
         if (far_panel_) far_left_ = true;
@@ -275,9 +298,15 @@ Batch Hud6waDisplay::pictureBatch(const char* label, const Picture& pic, const H
         b.add(kSetVisibility, setVisibility(p_.distance, true));
         b.add(kSetVisibility, setVisibility(p_.unit, true));
     }
+#ifdef HUD264
+    const bool leaveColour = colourMayBeUp();
+#endif
     b.add(kTextareaSetText, setText(p_.street, t.street.c_str()), p_.panelBeforeText);
     b.add(kTextareaSetText, setText(p_.distance, t.distance.c_str()));
     b.add(kTextareaSetText, setText(p_.unit, t.unit.c_str()));
+#ifdef HUD264
+    if (leaveColour) appendColourLeave(b, true);
+#endif
     if (!p_.panelBeforeText) {
         if (leaveFar) appendFarLeave(b);
         else b.add(kSetVisibility, setVisibility(p_.frame, true));
@@ -462,6 +491,9 @@ Batch Hud6waDisplay::lanesBatch(const Picture& pic) const {
 
 Batch Hud6waDisplay::clearBatch() const {
     Batch b("clear", true, kSlotAll);
+#ifdef HUD264
+    if (colourMayBeUp()) appendColourLeave(b, false);
+#endif
     if (hasFarPanel()) b.add(kSwitchVisibility, switchVisibility(p_.farFrame, p_.frame));
     if (!p_.panelBeforeText) b.add(kSetVisibility, setVisibility(p_.frame, false));
     if (!p_.singlePicture) b.add(kRemoveAllItems, removeAllItems(p_.bufA));
@@ -768,9 +800,80 @@ static void sectionTexts(HudTexts& t, const HudProfile& p, int scripts) {
     if (!line.empty()) t.street = toClusterText(line, "-./", p.streetChars, false, scripts);
 }
 
+// Only for a limit: a camera without one keeps its picture. Shadow and the other profiles stay as they were.
+int Hud6waDisplay::colourDue(int limit) const {
+    if (colour_off_ || shadow_ || !base_.bmwFarLook || limit == kCameraIcon || !limitSignDue(limit)) return kPicOff;
+    return picMode();
+}
+
+bool Hud6waDisplay::colourMayBeUp() const {
+    return colour_ != 0 || (colour_left_ && picMode() != kPicOff && base_.bmwFarLook);
+}
+
+// The picture goes into the hidden surface; what shows it waits for the answer, so no half picture is seen.
+void Hud6waDisplay::appendColour(Batch& b, int mode, int limit, const HudTexts& t) const {
+    int x, y;
+    const Pix pix = colourPicture(mode, limit, t.street, t.distance, t.unit, &x, &y);
+    const bool enter = colour_ != mode;
+    const bool texts = mode == kPicPanel || mode == kPicCard;
+    if (enter) b.add(kRemoveAllItems, removeAllItems(kPicSurface), false, true);
+    b.add(kAddBitmap, picCall(kPicSurface, x, y, pix), false, true);
+    if (mode != kPicOver) {
+        b.add(kTextareaSetText, setText(kPicDistance, texts ? t.distance.c_str() : ""), false, true);
+        b.add(kTextareaSetText, setText(kPicUnit, texts ? t.unit.c_str() : ""), false, true);
+    }
+    if (!enter) return;
+    if (mode != kPicOver) {
+        b.add(kSetVisibility, setVisibility(kPicDistance, texts), false, true);
+        b.add(kSetVisibility, setVisibility(kPicUnit, texts), false, true);
+    }
+    b.add(kSwitchVisibility, switchVisibility(kPicOther, kPicSurface), true, true);
+    if (mode == kPicOver) b.add(kSetVisibility, setVisibility(kPicFrame, true), false, true);
+    else b.add(kSwitchVisibility, switchVisibility(far_panel_ && hasFarPanel() ? p_.farFrame : p_.frame, kPicFrame), false, true);
+}
+
+void Hud6waDisplay::appendColourLeave(Batch& b, bool toFrame) const {
+    if (toFrame) b.add(kSwitchVisibility, switchVisibility(kPicFrame, p_.frame), false, true);
+    else b.add(kSetVisibility, setVisibility(kPicFrame, false), false, true);
+    b.add(kRemoveAllItems, removeAllItems(kPicSurface), false, true);
+    b.add(kTextareaSetText, setText(kPicDistance, ""), false, true);
+    b.add(kTextareaSetText, setText(kPicUnit, ""), false, true);
+}
+
+// Everything in frame 0x10 (kPicOver goes with the ordinary picture instead).
+ClusterDisplay::Result Hud6waDisplay::showColour(const NavView& v, int mode, int limit, const HudTexts& t, bool isNew, uint32_t epoch) {
+    Batch b("colour", true, kSlotMain);
+    appendColour(b, mode, limit, t);
+    log("%s type %d -> colour picture %d, limit %d | '%s' '%s' | %u calls, %u bytes", isNew ? "SHOW" : "REDRAW", v.aa_type, mode,
+        limit, t.distance.c_str(), t.unit.c_str(), (unsigned)b.calls.size(), (unsigned)b.calls[colour_ != mode ? 1 : 0].payload.size());
+    SubmitResult sr;
+    const bool ok = submit(b, &sr);
+    sent_any_ = true;
+    if (!ok) {
+        if (sr != kRefused) return health(NULL);
+        colour_off_ = true;                           // our own data breaks a limit: the one-colour sign
+        redraw_ = true;
+        return kOk;
+    }
+    if (isNew) barRange_ = 0;
+    colour_ = mode;
+    colour_left_ = false;
+    s_limitShown = limit;
+    if (far_panel_) far_left_ = true;
+    far_panel_ = false;
+    redraw_ = held_ = claim_ = false;
+    epoch_ = epoch;
+    shown_ = t;
+    barLevel_ = -1;
+    near_shown_ = far_shown_ = far_lanes_ = idle_ = false;
+    bmw_rb_ = bmw_turn_ = false;
+    stage_shown_ = 0;
+    return kOk;
+}
+
 // The average changes on its own, not only with the distance.
 ClusterDisplay::Result Hud6waDisplay::sendPanel(const NavView& v) {
-    if (redraw_ || held_ || far_panel_ || !limitSignDue(s_limitShown)) return kOk;
+    if (redraw_ || held_ || far_panel_ || colour_ > kPicOver || colour_ == kPicPanel || !limitSignDue(s_limitShown)) return kOk;
     HudTexts t = hudTexts(v, p_, scripts_);
     sectionTexts(t, p_, scripts_);
     return t.street != shown_.street ? updateDistance(v, 0) : kOk;
@@ -793,7 +896,13 @@ bool Hud6waDisplay::sameManeuver(const NavView& v, double) {
     {
         const int lim = g_hud264LimitKmh;
         if (g_hud264LimitKmh != s_limitShown) return true;                    // the limit sign came, changed or went
-        if (limitSignDue(lim)) return redraw_ || held_;          // the sign stands in for the picture: the view stays
+        if (limitSignDue(lim)) {                                 // the sign stands in for the picture: the view stays
+            if (redraw_ || held_ || colourDue(lim) != colour_) return true;
+            if (!colour_ || colour_ == kPicOver) return false;
+            HudTexts t = hudTexts(v, p_, scripts_);              // the top line is in the picture
+            sectionTexts(t, p_, scripts_);
+            return t.street != shown_.street;
+        }
     }
 #endif
     bool junction = near_ && !near_shown_;
@@ -841,6 +950,8 @@ ClusterDisplay::Result Hud6waDisplay::showManeuver(const NavView& v, double, boo
     const int limitNow = g_hud264LimitKmh;
     const bool sign = limitSignDue(limitNow);
     if (sign) { junction = false; sectionTexts(t, p_, scripts_); }
+    const int colour = colourDue(limitNow);
+    if (colour && colour != kPicOver) return showColour(v, colour, limitNow, t, isNew, e);
 #else
     const bool sign = false;
 #endif
@@ -1013,6 +1124,12 @@ ClusterDisplay::Result Hud6waDisplay::showManeuver(const NavView& v, double, boo
         emptyRoute = route_dirty_;
         b = pictureWithBar(label, pic, t, emptyRoute, NULL, false, withLanes, level);
     }
+#ifdef HUD264
+    if (colour == kPicOver && b.calls.size() + 5 <= kOptInMaxBatch) {   // the polygon sign stays below: what is left if it is refused
+        colour_ = 0;                            // the leave calls above took it down
+        appendColour(b, kPicOver, limitNow, t);
+    }
+#endif
     Batch lanesAhead;
     if (withLanes == kLanesSwitch) lanesAhead = lanesAheadBatch(lanePic);
     if (art) {
@@ -1058,6 +1175,8 @@ ClusterDisplay::Result Hud6waDisplay::showManeuver(const NavView& v, double, boo
     if (!p_.singlePicture) visible_ = visible_ == p_.bufA ? p_.bufB : p_.bufA;
 #ifdef HUD264
     s_limitShown = limitNow;
+    colour_ = colour == kPicOver ? kPicOver : 0;
+    colour_left_ = false;
 #endif
     fresh_ = false;
     far_panel_ = false;
@@ -1115,6 +1234,9 @@ Batch Hud6waDisplay::idleBatch(const std::string& line) const {
     b.add(kTextareaSetText, setText(p_.distance, ""), false, p_.panelBeforeText);
     if (s_.hud_bar && p_.distanceBar) b.add(kSetVisibility, setVisibility(p_.distanceBar, false));
     b.add(kTextareaSetText, setText(p_.unit, ""), false, p_.panelBeforeText);
+#ifdef HUD264
+    if (colourMayBeUp()) appendColourLeave(b, true);
+#endif
     if (!p_.panelBeforeText) {
         if ((far_panel_ || far_left_) && hasFarPanel()) appendFarLeave(b);
         else b.add(kSetVisibility, setVisibility(p_.frame, true));
@@ -1148,6 +1270,10 @@ ClusterDisplay::Result Hud6waDisplay::showIdleText(const std::string& line, doub
     sent_any_ = true;
     if (!ok) return refused(b, sr);
     if (whole) {
+#ifdef HUD264
+        colour_ = 0;
+        colour_left_ = false;
+#endif
         fresh_ = false;
         redraw_ = false;
         held_ = false;
@@ -1200,6 +1326,23 @@ ClusterDisplay::Result Hud6waDisplay::updateDistance(const NavView& v, double) {
     HudTexts t = hudTexts(v, p_, scripts_);
 #ifdef HUD264
     if (limitSignDue(s_limitShown)) sectionTexts(t, p_, scripts_);
+    if (colour_ && colour_ != kPicOver) {             // the top line is redrawn with the picture (sameManeuver)
+        if (t.distance == shown_.distance && t.unit == shown_.unit) return kOk;
+        Batch c("colour distance");
+        t.street = shown_.street;
+        if (colour_ == kPicWhole) {
+            if (port_.waiting(kSlotMain)) return kOk;   // slower than the distance: the newest one next time
+            appendColour(c, colour_, s_limitShown, t);
+        } else {
+            if (t.distance != shown_.distance) c.add(kTextareaSetText, setText(kPicDistance, t.distance.c_str()), false, true);
+            if (t.unit != shown_.unit) c.add(kTextareaSetText, setText(kPicUnit, t.unit.c_str()), false, true);
+        }
+        log("DIST '%s' '%s' (colour)", t.distance.c_str(), t.unit.c_str());
+        SubmitResult cr;
+        if (!submit(c, &cr)) return refused(c, cr);
+        shown_ = t;
+        return kOk;
+    }
 #endif
     Batch b("distance");
     const uint16_t dh = far_panel_ && hasFarPanel() ? p_.farDistance : p_.distance;
@@ -1251,6 +1394,9 @@ ClusterDisplay::Result Hud6waDisplay::keepUp(const NavView& v, double) {
 ClusterDisplay::Result Hud6waDisplay::remind(const NavView& v, double) {
     Result r = health(NULL);
     if (r != kOk || port_.status() == kNavActive || !sent_any_) return r;
+#ifdef HUD264
+    if (colour_ && colour_ != kPicOver) return kOk;   // frame 0x10 is ours alone
+#endif
     Batch b("remind");
     b.add(kSetVisibility, setVisibility(far_panel_ && hasFarPanel() ? p_.farFrame : p_.frame, true));
     if (!far_panel_) addHides(b, p_);
@@ -1282,6 +1428,10 @@ bool Hud6waDisplay::clear(std::string* detail) {
         if (detail) *detail = std::string("HUDTerminal ") + submitResultName(sr);
         return false;
     }
+#ifdef HUD264
+    colour_ = 0;
+    colour_left_ = false;
+#endif
     visible_ = p_.bufB;
     far_visible_ = p_.farB;
     far_panel_ = false;
@@ -1306,6 +1456,10 @@ bool Hud6waDisplay::clear(std::string* detail) {
 }
 
 void Hud6waDisplay::forget() {
+#ifdef HUD264
+    if (colour_) colour_left_ = true;
+    colour_ = 0;
+#endif
     barLevel_ = -1;
     barRange_ = 0;
     sent_any_ = false;

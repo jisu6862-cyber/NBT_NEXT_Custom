@@ -1,4 +1,4 @@
-"""The installer against a fake car (docker needed): python tests/test_installer.py [image]
+"""The installer against a fake car (docker needed): python tests/test_installer.py [image [test ...]] (a test by its function: t_used)
 Images tried: debian:bookworm-slim (dash) and alpine:3.20 (busybox ash). SPDX-License-Identifier: GPL-3.0-only"""
 import hashlib
 import subprocess
@@ -14,7 +14,8 @@ from fake_car import FakeCar             # noqa: E402
 
 nn.KO = False
 IMAGE = sys.argv[1] if len(sys.argv) > 1 else 'debian:bookworm-slim'
-BOX = 'nn-test-' + IMAGE.split(':')[0]
+ONLY = sys.argv[2:]
+BOX = '-'.join(['nn-test', IMAGE.split(':')[0]] + ONLY[:1])
 RW, RAM = '/var/opt/hmi/data/rw', '/fs/ram3'
 RT, PL = RW + '/NbtAndroidAutoRT', RW + '/Plugins'
 lines = []
@@ -111,8 +112,71 @@ def t_fresh():
     sh('test -e %s/cluster-off -a ! -e %s/NbtNext/new' % (RT, RW))
     text = with_car(lambda c: nn.simple(c, 'status'))
     assert 'slot from the next start a' in text and 'app FaultCodes: installed' in text, text
-    with_car(lambda c: nn.install(c, lines.append, data=DATA), 'undo first')
+    # once more = an update: only changed files, settings stay
+    keep = sh('cd %s && find . -type f ! -path "./slot-a/*" -exec sha256sum {} + | sort -k2' % RT)
+    sh('cd %s; echo old > slot-a/oneplus_native; rm slot-a/nbt_reset; touch slot-a/proven' % RT)
+    text = with_car(lambda c: nn.install(c, lines.append, data=DATA))
+    assert 'new: oneplus_native' in text and 'new: nbt_reset' in text and 'new: nbt_carplay' not in text, text
+    installed(RT + '/slot-a', part('slot'), 1)
+    sh('test -e %s/slot-a/proven' % RT)
+    assert keep == sh('cd %s && find . -type f ! -path "./slot-a/*" -exec sha256sum {} + | sort -k2' % RT)
+    with_car(lambda c: nn.install(c, lines.append, hud=False), 'undo first')
     with_car(lambda c: nn.undo(c, lines.append))
+    assert tree() == before, tree()
+
+
+def t_old_idrive():
+    """The head unit of 2012: its menu rules do not know CarSharing."""
+    rules = '/opt/hmi/data/ro/app/hmigenengine'
+    for known, want in (('Multimedia Radio', 'Multimedia'), ('Multimedia CarSharing', 'CarSharing'), ('Radio', 'CarSharing')):
+        empty_car()
+        before = tree()
+        sh('mkdir -p %s; echo "%s" > %s/hmigen_generationrules.pbg' % (rules, known, rules))
+        for _ in (1, 2):                                                                              # new, then an update
+            text = with_car(lambda c: nn.install(c, lines.append, hud=False))
+            got = sh('cat %s/slot-a/NbtAndroidAuto.xml' % RT)
+            assert '<pluginApp applicationType="%s"' % want in got
+            assert got.replace('<pluginApp applicationType="Multimedia"', '<pluginApp applicationType="CarSharing"').encode() == part('slot')['NbtAndroidAuto.xml'][0]
+        assert '  new:' not in text, text
+        with_car(lambda c: nn.undo(c, lines.append))
+        assert tree() == before, tree()
+    sh('rm -r ' + rules)
+
+
+def t_6wb():
+    """A 6WB cluster with a HUD: nbt_cluster draws, hud264 --feed finds the cameras; new, after "no HUD", used car, HUD test."""
+    rules = '/opt/hmi/data/ro/app/hmigenengine'
+    want = dict(part('hud264'), hud264=files['feed/hud264'])
+    for old in (True, False):
+        empty_car()
+        before = tree()
+        if old:
+            sh('mkdir -p %s; echo "Multimedia Radio" > %s/hmigen_generationrules.pbg' % (rules, rules))
+        for first in (False, '6wb'):                                                                 # nohud before; hudwb at once
+            with_car(lambda c: nn.install(c, lines.append, hud=first, data=DATA))
+            state = sh('cat %s/NbtNext/aa-state' % RW)
+            for _ in (1, 2):                                                                         # the step up, then an update
+                text = with_car(lambda c: nn.install(c, lines.append, hud='6wb', data=DATA))
+                installed(RT + '/hud264', want, 1)
+                sh('cd %s; test ! -e cluster-off -a -e cluster-6wb -a -e hud-6wb -a %s -e option-settings' % (RT, '' if old else '!'))
+                assert sh('cat %s/NbtNext/aa-state' % RW) == state.replace('nohud', 'hudwb') and 'mode=hudwb' in state.replace('nohud', 'hudwb')
+            assert '  new:' not in text, text
+            with_car(lambda c: nn.install(c, lines.append, data=DATA), 'undo first')
+            with_car(lambda c: nn.undo(c, lines.append))
+            assert tree() == before, tree()
+        if old:
+            sh('rm -r ' + rules)
+    for step in (False, '6wb'):                                                                      # a car with its own hud264
+        used_car()
+        sh('touch %s/cluster-off' % RT)
+        before = tree()
+        with_car(lambda c: nn.install(c, lines.append, hud=step, data=DATA))
+        with_car(lambda c: nn.install(c, lines.append, hud='6wb', data=DATA))
+        installed(RT + '/hud264', want, 1)
+        sh('cd %s; test ! -e cluster-off -a -e cluster-6wb -a -e hud-6wb' % RT)
+        with_car(lambda c: nn.undo(c, lines.append))
+        assert tree() == before, tree()
+    assert 'HUD test over' in with_car(lambda c: nn.hudtest(c, lines.append, '6wb'))
     assert tree() == before, tree()
 
 
@@ -150,6 +214,14 @@ def t_apps_only():
     sh('test ! -e %s/DpfStatus -a ! -e %s' % (PL, RT))
     assert sh('cat %s/BoostAndTorque/dids %s/BoostSport/scales.cfg' % (PL, PL)) == '12 4205 0.078125 4201 0.0390625\nrpm=8000\nnm=600\n'
     with_car(lambda c: nn.install(c, lines.append, aa=False, apps=['GForce'], engine='other'))      # once more: an update
+    lib = PL + '/TripAndFuel/libTripAndFuel.so'
+    was = sh('sha256sum ' + lib)
+    rest = sh('cd %s && find . -type f ! -path "./TripAndFuel/*" -exec sha256sum {} + | sort -k2' % PL)
+    with_car(lambda c: nn.install(c, lines.append, aa=False, apps=['TripAndFuel'], tank=70))         # only the tank bar
+    want = hashlib.sha256((HERE.parent / 'payload/tank70/TripAndFuel/libTripAndFuel.so').read_bytes()).hexdigest()
+    assert sh('sha256sum ' + lib).startswith(want) and not was.startswith(want)
+    assert rest == sh('cd %s && find . -type f ! -path "./TripAndFuel/*" -exec sha256sum {} + | sort -k2' % PL)
+    assert sh('ls %s/TripAndFuel | wc -l' % PL).strip() == '10'                                     # 7 files, armed, . and ..
     with_car(lambda c: nn.undo(c, lines.append))
     assert tree() == before, tree()
 
@@ -193,6 +265,9 @@ def t_rest():
 if __name__ == '__main__':
     subprocess.run(['docker', 'rm', '-f', BOX], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['docker', 'run', '-d', '--rm', '--name', BOX, IMAGE, 'sleep', '1800'], check=True, stdout=subprocess.DEVNULL)
+    # root's ls on the head unit shows . and .. as well
+    subprocess.run(['docker', 'exec', BOX, 'sh', '-c', 'p=$(command -v ls); echo "#!/bin/sh" > /usr/local/bin/ls; '
+                    'echo "exec $p -a \\"\\$@\\"" >> /usr/local/bin/ls; chmod 755 /usr/local/bin/ls'], check=True)
     fake = FakeCar(BOX)
     files = nn.payload()[1]
     try:
@@ -200,10 +275,12 @@ if __name__ == '__main__':
             Path(DATA, 'cameras.bin').write_bytes(b'CAM3' + b'\0' * 700)
             Path(DATA, 'sections.bin').write_bytes(b'SEC1' + b'\0' * 700)
             for name, check in [('wrong password', t_password), ('a car with nothing on it, then undo', t_fresh),
-                                ('a car with AA/CarPlay, then undo', t_used), ('undo while the new version runs', t_two_steps),
+                                ('an iDrive of 2012: the menu type', t_old_idrive),
+                                ('a 6WB cluster with its HUD', t_6wb), ('a car with AA/CarPlay, then undo', t_used), ('undo while the new version runs', t_two_steps),
                                 ('apps only, N55', t_apps_only), ('refusals, damaged file, lost connection', t_refusals),
                                 ('HUD test, logs, wrong camera file', t_rest)]:
-                go(name, check)
+                if not ONLY or check.__name__ in ONLY:
+                    go(name, check)
     finally:
         subprocess.run(['docker', 'rm', '-f', BOX], stdout=subprocess.DEVNULL)
     print('all passed:', IMAGE)

@@ -258,9 +258,11 @@ void wheelKeyLine(unsigned key, int down, const char* what) {
 unsigned g_auxSource = 0xBB;
 int g_lastSource = -1;          // -1 unknown until the first status, -2 no main source (empty table)
 bool g_wheelAuxOnly = true;
+bool g_musicB8 = false;         // NBT_AA_MUSIC_B8=1 (aa_media_out.cpp): the phone's music plays over b8 ...
+bool g_musicB8Up = false;       // ... and b8 is up: the wheel's keys are the phone's
 
 bool wheelAllowed(const char* what) {
-    if (!g_wheelAuxOnly || g_lastSource < 0 || g_lastSource == (int)g_auxSource) return true;
+    if (!g_wheelAuxOnly || g_lastSource < 0 || g_lastSource == (int)g_auxSource || (g_musicB8 && g_musicB8Up)) return true;
     printf("[Wheel] %s ignored: source %02X is not the Android Auto source %02X\n", what, g_lastSource, g_auxSource);
     return false;
 }
@@ -587,6 +589,7 @@ void promptRouteIfNeeded(nbt::most::Client& most) {
         unlink(kPromptReady);
         printf("[Prompt] prompt over: remove %02X (handle %04X)\n", g_promptConn, h);
     }
+    g_musicB8Up = g_promptBuilt;
 }
 
 // 100E's answer to our build / remove: ResultAck (D) or ErrorAck (9, "06 nn" = parameter nn wrong, 42 not available)
@@ -2989,6 +2992,10 @@ void onKnob(const nbt::car::CcsEvent& ev, void*) {
     }
     // a hard key that stays with iDrive (MENU, OPTION, COM, MEDIA, NAV, MAP: keycode 0) while Android Auto is on
     // screen: tell the HMI page (aa_entry_plugin) that the driver wants iDrive, so it does not pull the page back
+    if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && !strcmp(ev.what, "OPTIONS")) {
+        const int fd = open("/fs/ram3/nbt-aa-options", O_WRONLY | O_CREAT | O_TRUNC, 0644);   // the plugin: kOptions
+        if (fd >= 0) close(fd);
+    }
     if (!ev.keycode && ev.kind == 1 && ev.down && !ev.cancel && access("/fs/ram3/nbt-aa-hidden", F_OK) != 0) {
         int fd = open("/fs/ram3/nbt-aa-leave", O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) close(fd);
@@ -3701,6 +3708,7 @@ int main(int argc, char** argv) {
     {
         const char* v = getenv("NBT_AUX_SOURCE");
         if (v && *v) g_auxSource = (unsigned)strtoul(v, 0, 16) & 0xFF;
+    if (const char* b = getenv("NBT_AA_MUSIC_B8")) g_musicB8 = *b == '1';
         g_auxPause = wheelKey("NBT_AUX_PAUSE", 1) != 0 && !trace;   // a --trace copy never sends keys
         g_auxResume = wheelKey("NBT_AUX_RESUME", 1) != 0;
         g_wheelAuxOnly = wheelKey("NBT_WHEEL_AUX_ONLY", 1) != 0;

@@ -21,7 +21,7 @@ case "$1" in
 good) echo "== accepted, asked for, running, done"; fresh; start; press 1; old=
   for i in $(seq 1 14); do x="$(r) | $(head -1 $R)"; [ "$(r)" = "$old" ] || echo "$x"; old=$(r); sleep 1; want read 1; done
   stop; sent; cat /tmp/home/regen-log.txt; grep -v F303 /tmp/dpf.log | tail -12 ;;
-gates1) gate "engine off (5)" FAKE_RPM=0; gate "moving (6)" FAKE_KMH=30; gate "cold (4)" FAKE_COOL=70; gate "locked (3)" FAKE_LOCK=1
+gates1) gate "engine off (5)" FAKE_RPM=0; gate "driving at 90: goes" FAKE_KMH=90; gate "cold (4)" FAKE_COOL=70; gate "locked (3)" FAKE_LOCK=1
   gate "requested already, 6 (1)" FAKE_BB=6 ;;
 gates2) gate "running already is asked first as requested, 4 (1)" FAKE_BB=4; gate "a number nobody knows, 9 (9)" FAKE_BB=9
   gate "code 245700 (7)" FAKE_DTC=57; gate "block refused (9)" FAKE_BLOCK=refuse; gate "block of another layout (9)" FAKE_BLOCK=other

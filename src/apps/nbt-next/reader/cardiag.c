@@ -444,7 +444,7 @@ static int regen_refused(int got, const double* v, int show)
 {
     static const u8 codes[3] = {0x19, 0x02, 0x0C};
     static u8 a[2048];
-    double rpm, speed;
+    double rpm;
     int r, k;
     if (g_rq.sent && ms() - g_rq.at < REGEN_PAUSE) return NO_WAIT;
     if (got <= V_LOCK || g_dde != 1) return NO_UNKNOWN;
@@ -455,9 +455,10 @@ static int regen_refused(int got, const double* v, int show)
     if (v[V_REGEN] == 2 || (v[V_REGEN] >= 4 && v[V_REGEN] <= 6)) return NO_REQUESTED;
     if (v[V_REGEN] != 0 && v[V_REGEN] != 1) return NO_UNKNOWN;
     g_pids = -1;
-    if (!val16(0x0C, 0.25, 0, &rpm) || !val8(0x0D, 1, 0, &speed)) return NO_UNKNOWN;
+    /* standing or driving, both (user 2026-12-25: other tools send it on the move too, and it burns on the road anyway);
+     * NO_MOVING keeps its number for the page's captions */
+    if (!val16(0x0C, 0.25, 0, &rpm)) return NO_UNKNOWN;
     if (rpm <= 0) return NO_ENGINE;
-    if (speed > 0) return NO_MOVING;
     if (v[V_COOL] <= 75) return NO_COLD;
     r = ask(ECU_ENGINE, codes, 3, a, sizeof(a), 3000);
     if (r < 3 || a[0] != 0x59) return NO_UNKNOWN;

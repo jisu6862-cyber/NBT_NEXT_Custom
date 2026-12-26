@@ -20,6 +20,7 @@ Based on myNBT-iD4-Apps by Kamil Bugla (Kammelleon), https://github.com/Kammelle
   [src/carplay-aa/NOTICE.md](src/carplay-aa/NOTICE.md); that file applies to the binaries too.
 - **HUD** (`src/hud264/`): the 6WA head-up display code of NBT-AAD by nanaisu, rebuilt
   for the x86 NBT and extended here with speed cameras, sections and road limits. PolyForm Noncommercial 1.0.0.
+  `main/sign_font.hpp` is made from Noto Sans KR, Copyright 2014-2021 Adobe, SIL Open Font License 1.1.
 - **Apps**: Acceleration timer, Performance, G-Force, Trip and Fuel, Boost and torque are from myNBT-iD4-Apps, Copyright
   (C) 2026 Kamil Bugla (Kammelleon), GPL-3.0-only; Boost and torque and Trip and Fuel were changed here in December 2026
   for the N47 and iDrive's units (`src/apps/nbt-next/n47/`). DPF and Fault codes were written here on the same page code.

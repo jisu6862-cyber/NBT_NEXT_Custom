@@ -119,6 +119,14 @@
           <hmiAction id="729" target="13"/>
         </actions>
       </combinedAction>
+      <!-- OPTION on the 2012 iDrive (F10, 2026-12-25): its option panel does not list our Settings; actionEvent 1143 opens
+           page 40 as 785 opens page 13 -->
+      <combinedAction id="1140">
+        <actions>
+          <raAction id="1141"/>
+          <hmiAction id="1142" target="40"/>
+        </actions>
+      </combinedAction>
       <raAction id="731"/>
       <raAction id="732"/>
       <!-- "Reboot": page 33 asks, Yes leads to the inert page 34, whose focus runs nbt_reset; No: the plugin has nbt_knob
@@ -259,6 +267,7 @@
     </models>
     <events>
       <actionEvent id="785" action="727"/>
+      <actionEvent id="1143" action="1140"/>
     </events>
     <hmiStates>
       <!-- the main page, first (user 2026-12-04: the entry's and start at boot's page; iDrive's return after the parking

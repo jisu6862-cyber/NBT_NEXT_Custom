@@ -45,6 +45,7 @@ struct car_pos {
     double gap;        /* when the navigation's came back: how far off the worked out one was, else -1 */
     /* inside */
     const unsigned char* ring;
+    unsigned ring_size;    /* 0 = not open */
     long long tried, scanned, files, step_at, pos_at, head_at, out_at, calc_at;
     long long map_at;
     unsigned seq[4];
@@ -55,6 +56,9 @@ struct car_pos {
 
 #define CAR_RING_SIZE 0x82014u
 #define CAR_RING_DATA 0x2014u
+/* the 2012 software (own F10, NBT_D12505I): 512 entries instead of 1024, and a message has no number in front (16 bytes
+ * header, not 20): the newest is the one nearest before the next entry, whose index is the first word */
+#define CAR_RING_SIZE_2012 0x81014u
 #define CAR_202_LATE 0.85   /* s */
 
 static const char* car_env(const char* name, const char* def)   /* other files for the PC tests */
@@ -126,7 +130,7 @@ static int car_ring(struct car_pos* c, long long now, unsigned char got[4][16])
     static const unsigned char head[4][6] = {{0x02, 0x30, 0xcd, 0x01, 0x02, 0x02}, {0x02, 0x30, 0xcd, 0x01, 0x03, 0x02},   /* to, fblock, inst, fkt */
                                              {0x02, 0x30, 0xcd, 0x01, 0x00, 0x0c}, {0x22, 0x20, 0x52, 0x00, 0x43, 0x02}};
     static const unsigned len[4] = {8, 7, 10, 13};
-    unsigned best[4] = {0, 0, 0, 0}, at[4] = {0, 0, 0, 0}, k, i, cap;
+    unsigned best[4] = {0, 0, 0, 0}, at[4] = {0, 0, 0, 0}, k, i, cap, n, data, hd, next;
     int r = 0;
     if (!c->ring) {
         struct stat st;
@@ -138,42 +142,51 @@ static int car_ring(struct car_pos* c, long long now, unsigned char got[4][16])
         fd = open(car_env("NBT_CAR_RING", "/dev/shmem/APN_Shm_MostTelSend"), O_RDONLY);
         if (fd < 0)
             return 0;
-        p = fstat(fd, &st) == 0 && st.st_size >= (long)CAR_RING_SIZE ? mmap(0, CAR_RING_SIZE, PROT_READ, MAP_SHARED, fd, 0) : MAP_FAILED;
+        c->ring_size = fstat(fd, &st) != 0 ? 0 : st.st_size >= (long)CAR_RING_SIZE ? CAR_RING_SIZE : st.st_size == (long)CAR_RING_SIZE_2012 ? CAR_RING_SIZE_2012 : 0;
+        p = c->ring_size ? mmap(0, c->ring_size, PROT_READ, MAP_SHARED, fd, 0) : MAP_FAILED;
         close(fd);
         if (p == MAP_FAILED)
             return 0;
         c->ring = (const unsigned char*)p;
     }
+    n = c->ring_size == CAR_RING_SIZE_2012 ? 512 : 1024;
+    hd = n == 512 ? 16 : 20;
+    data = 20 + 8 * n;
     cap = car_le32(c->ring + 12);
-    if (cap == 0 || cap > CAR_RING_SIZE - CAR_RING_DATA)
+    next = car_le32(c->ring) % n;
+    if (cap == 0 || cap > c->ring_size - data)
         return 0;
-    for (k = 0; k < 1024; ++k) {
+    for (k = 0; k < n; ++k) {
         const unsigned o = car_le32(c->ring + 20 + 8 * k), l = car_le32(c->ring + 24 + 8 * k);
-        const unsigned char* t = c->ring + CAR_RING_DATA + o;
-        if (l < 27 || l > 4096 || o >= cap || o + l > cap)
+        const unsigned char* t = c->ring + data + o;
+        const unsigned order = hd == 20 ? 0 : 1 + (k + n - next) % n;   /* 1 = the oldest entry, n = the newest */
+        if (l < hd + 7 || l > 4096 || o >= cap || o + l > cap)
             continue;
-        if (t[14] != 0x0c)
+        if (t[hd - 6] != 0x0c)
             continue;
         for (i = 0; i < 4; ++i)
-            if (!memcmp(t + 8, head[i], 6) && l >= 20 + len[i] && car_le32(t + 4) > best[i]) {
-                best[i] = car_le32(t + 4);
+            if (!memcmp(t + hd - 12, head[i], 6) && l >= hd + len[i] && (hd == 20 ? car_le32(t + 4) : order) > best[i]) {
+                best[i] = hd == 20 ? car_le32(t + 4) : order;
                 at[i] = o;
             }
     }
+    for (i = 0; i < 4 && hd == 16; ++i)
+        if (best[i])
+            best[i] = 1 + (best[i] - 1 + next) % n;   /* from here on the entry itself: another one = a new message */
     for (i = 0; i < 4; ++i) {
         unsigned char b[40];
         int first;
         if (!best[i] || best[i] == c->seq[i])
             continue;
-        memcpy(b, c->ring + CAR_RING_DATA + at[i], 20 + len[i]);
-        if (car_le32(b + 4) != best[i] || memcmp(b + 8, head[i], 6))
+        memcpy(b, c->ring + data + at[i], hd + len[i]);
+        if ((hd == 20 && car_le32(b + 4) != best[i]) || memcmp(b + hd - 12, head[i], 6))
             continue;   /* overwritten meanwhile: the next look */
-        first = !c->seen[i] || best[i] < c->seq[i];
+        first = !c->seen[i] || (hd == 20 && best[i] < c->seq[i]);
         c->seq[i] = best[i];
         c->seen[i] = 1;
         if (first)
             continue;
-        memcpy(got[i], b + 20, len[i]);
+        memcpy(got[i], b + hd, len[i]);
         r |= 1 << i;
     }
     return r;

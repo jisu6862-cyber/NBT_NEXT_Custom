@@ -120,6 +120,11 @@ const unsigned kTuiFullscreenProperty=13, kTuiAction=726;
 // from a pool of 500 (200..699), because CFocusEvent::perform refuses each focus event from its 11th use on (car
 // 2026-11-18) and iDrive often ignored every second one.
 const unsigned kEvOpenApp=785, kOpenAppAction=728;
+// OPTION on a 2012 iDrive (own F10, NBT_D12505I, 2026-12-25): its option panel opens but does not list our Settings, so
+// with the package file option-settings an OPTION press on our page opens page 40 itself: nbt_knob writes kOptions on the
+// press, OptionStep sends the action event 1143 (combinedAction 1140 = raAction 1141 + hmiAction 1142 to page 40).
+const unsigned kEvOpenSettings=1143, kOpenSettingsAction=1141;
+const char* const kOptions="/fs/ram3/nbt-aa-options";
 // In full screen the state also keeps MENU and BACK from iDrive (car 2026-11-28; OPTION, COM, MEDIA, NAV, MAP still
 // reach it). On MENU and a long BACK (a short one goes to the phone), nbt_knob writes kTuiKey; KeyWatch (every 100 ms
 // while the hold state has the focus) then sets the property back to false (changeToNormalView: iDrive gets its keys
@@ -1326,6 +1331,10 @@ public:
         plog("app opened by the action event (combined action ran)",0);
         return true;
     }
+    static bool openSettingsAction(void*,const bmw::Parcel&) {   // combinedAction 1140 ran (kEvOpenSettings)
+        plog("settings opened by the action event (combined action ran)",0);
+        return true;
+    }
     static bool tuiAction(void* self,const bmw::Parcel&) {
         static int count=0;
         (void)self;
@@ -1561,12 +1570,37 @@ static void oeDeferredTick();
 static void oeSyncRowLabel(int kind);
 static void oeProcessLeaveBack(Entry* e);
 
+// a hard key for iDrive, sent by nbt_knob
+static void hmiKey(const char* key) {
+    const int fd=open("/fs/ram3/nbt-aa-hmi-key",O_WRONLY|O_CREAT|O_TRUNC,0644);
+    if(fd>=0){if(write(fd,key,strlen(key))<0){}close(fd);}
+    g_ownBackMs=now_ms();
+}
+static int g_pdcReturnStep=0;
+// OPTION on our page of a 2012 iDrive: Settings (see kEvOpenSettings); not taken, BACK closes the panel and it goes again
+static void optionStep(Entry* e) {
+    static long long at=0; static int step=0;
+    const long long now=now_ms();
+    if(unlink(kOptions)==0){
+        char p[160];pkgPath("option-settings",p,sizeof(p));
+        if(access(p,F_OK)==0&&!g_pdcActive&&(e->holdFocused()||now-e->lastFocusMs<1500)&&!e->menuMask){at=now;step=1;}
+    }
+    if(!step)return;
+    if(e->menuMask){plog("OPTION: Settings is open, ms",(int)(now-at));step=0;return;}
+    const long long age=now-at;
+    if(g_pdcActive||age>5000){plog("OPTION: Settings did not open",step);step=0;}
+    else if(step==1&&age>=500){step=2;plog("OPTION: Settings, action event",(int)kEvOpenSettings);e->app->triggerEvent(kEvOpenSettings);}
+    else if(step==2&&age>=1700){step=3;hmiKey("02\n");plog("OPTION: not open yet -> BACK to iDrive",0);}
+    else if(step==3&&age>=2600){step=4;plog("OPTION: Settings, action event again",(int)kEvOpenSettings);e->app->triggerEvent(kEvOpenSettings);}
+}
+
 void TargetPoll::run() {
     if(!app||!e||e->stopping){active=false;return;}
     oeDeferredTick();   // deferred OE hold-state registration & text-id row label once integration finishes
     oeProcessLeaveBack(e);
     bool running=false;
     readStatus(&running);
+    optionStep(e);
     oeSyncRowLabel(g_phoneKind);
     {
         const unsigned title=g_phoneKind==2?kTxtTitleCarPlay:g_phoneKind==1?kTxtTitleAndroid:kTxtTitleAny;
@@ -1582,9 +1616,22 @@ void TargetPoll::run() {
             // holdFocus shows the picture): the picture again
             if(running&&e->holdFocused()){if(unlink(kHidden)==0)plog("parking assistant off: iDrive is back on our page by itself, picture shown",0);}
             else if(running){
-                g_pdcReturnUntil=now+6000;
+                g_pdcReturnUntil=now+6000;g_pdcReturnStep=0;
                 plog("parking assistant off: waiting for iDrive to bring our page back",0);
             }
+        }
+        // a 2012 iDrive does not come back by itself (own F10, 2026-12-25: twice nothing until the driver held BACK, then
+        // the show request brought the page within 14 ms): the show request after 1.2 s, then what the driver did, BACK
+        // and the show request. Not once the driver pressed an iDrive key, the parking screen is on again or a call runs
+        if(g_pdcReturnUntil&&(g_pdcActive||access(kLeave,F_OK)==0||g_cs.on)){
+            plog("parking assistant off: no return (iDrive key, parking screen again or call)",0);
+            g_pdcReturnUntil=0;
+        }
+        else if(g_pdcReturnUntil&&running&&!e->holdFocused()){
+            const long long age=now-(g_pdcReturnUntil-6000);
+            if(g_pdcReturnStep==0&&age>=1200){g_pdcReturnStep=1;e->showHold("parking assistant off: iDrive stays -> show request",false);}
+            else if(g_pdcReturnStep==1&&age>=2600){g_pdcReturnStep=2;hmiKey("02\n");plog("parking assistant off: still not back -> BACK to iDrive",0);}
+            else if(g_pdcReturnStep==2&&age>=3400){g_pdcReturnStep=3;e->showHold("parking assistant off: show request after BACK",false);}
         }
         if(g_pdcReturnUntil&&(e->holdFocused()||now>g_pdcReturnUntil)){
             plog(e->holdFocused()?"parking assistant off: iDrive brought our page back":
@@ -3115,6 +3162,8 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(kListenAction,onListen);
     bmw::ActionDelegate onOpenApp={&entry,&Entry::openAppAction};
     app->addHandler(kOpenAppAction,onOpenApp);
+    bmw::ActionDelegate onOpenSettings={&entry,&Entry::openSettingsAction};
+    app->addHandler(kOpenSettingsAction,onOpenSettings);
     bmw::ActionDelegate onTui={&entry,&Entry::tuiAction};
     app->addHandler(kTuiAction,onTui);
     app->addHandler(kResetYes,onYes);
@@ -3158,6 +3207,7 @@ bmw::IPluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& 
     app->addHandler(kSlotAskState,kFocus,onSlotAsk);
     created=true;
     touch(kHidden);   // nothing is shown before the page is opened
+    unlink(kOptions);
     unlink(kShowRequest);                       // a request left from before this HMI start
     plog("app start at create",app->start()?1:0);
     app->post(&g_oeStart,200);   // run OE takeover off the plugin-load thread so HmiMain3D & boot.sh start without delay

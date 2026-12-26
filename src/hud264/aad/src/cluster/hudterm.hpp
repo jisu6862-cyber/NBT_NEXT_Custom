@@ -33,6 +33,7 @@
 #include "most/registry.hpp"
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -53,7 +54,8 @@ const uint16_t kGuidanceMovedFkt = 0xCFF;
 enum Fkt {
     kSetVisibility = 0x204, kIsVisible = 0x205, kSwitchVisibility = 0x20E, kTextareaSetText = 0x210,
     kSetLineColor = 0x218, kSetLineWidth = 0x219, kSetFillColor = 0x21B, kSetFillMode = 0x21C, kAddPolygon = 0x21D,
-    kAddCircle = 0x21E, kRemoveAllItems = 0x220, kPotentiometerSetValue = 0x227, kGetSize = 0xC04, kAddCircleDiameter = 0xC09
+    kAddCircle = 0x21E, kRemoveAllItems = 0x220, kPotentiometerSetValue = 0x227, kGetSize = 0xC04, kAddCircleDiameter = 0xC09,
+    kAddBitmap = 0xC05   // hud264: a picture in its own colours (main/sign_pic.hpp)
 };
 enum PolyType { kPolyline = 2, kPolygon = 3 };
 enum { kMaxPoints = 99, kMaxTextChars = 32, kMaxHandle = 255 };
@@ -325,6 +327,11 @@ inline bool payloadShapeOk(uint16_t fkt, const std::vector<uint8_t>& p) {
         case kAddPolygon:
             return n >= 10 && (p[4] == kPolyline || p[4] == kPolygon) && p[5] >= 1 && p[5] <= kMaxPoints &&
                    n == 6 + 4 * (size_t)p[5];
+#ifdef HUD264
+        case kAddBitmap:                              // one part, the format NBT_RLE16, inside the 250 x 116 surface
+            return n > 14 && n <= 16384 && (n - 14) % 4 == 0 && p[6] == 0x83 && p[7] == 1 && p[8] == 1 && p[9] == 0 &&
+                   rdBe16(&p[10]) % 4 == 0 && rdBe16(&p[2]) + rdBe16(&p[10]) <= 250 && rdBe16(&p[4]) + rdBe16(&p[12]) <= 116;
+#endif
     }
     return false;
 }
@@ -354,6 +361,12 @@ inline bool callOk(const Call& c, const HandleSet& allowed) {
 inline bool buildCall(uint16_t host, const Call& c, uint32_t tag, const HandleSet& allowed, most::Msg& out) {
     if (!isRingNode(host) || !callOk(c, allowed)) return false;
     out.txType = 0;
+#ifdef HUD264
+    if (c.fkt == kAddBitmap) {                        // plain NBT: type 0 fails above about 6 KB, 1 carries it (valinet)
+        const char* t = getenv("HUD264_PIC_TX");
+        out.txType = t && *t ? (uint32_t)atoi(t) : c.payload.size() > 5000 ? 1 : 0;
+    }
+#endif
     out.varTag = 1;
     out.varVal = 0;
     out.dst = host;

@@ -156,6 +156,7 @@ public:
     bool measuredSize(int& w, int& h) const;
     // TextareaSetText calls the cluster answered with an error (a glyph its font lacks), and the last one's handle.
     uint32_t textRefusals(uint16_t* lastHandle) const;
+    uint32_t pictureRefusals() const { return pictureRefusals_; }   // hud264: optional calls refused or not answered
     // A measurement is due or awaited and not yet late: a picture drawn now would be on the last size.
     bool measuring() const { return measureDue_ || (measureInFlight_ && !measureLate_); }
     // How long until tick() has something to do, for the send thread's wait; a large value when nothing is timed.
@@ -181,6 +182,7 @@ private:
     bool takeDropped(uint16_t fkt, bool byHandle, uint16_t handle, uint32_t now);
     bool awaited(const most::View& m, uint32_t now) const;
     void finishIfDone(uint32_t now);
+    uint32_t replyMs(const InFlight& f) const { return f.fkt == kAddBitmap && cfg_.replyMs > 4000 ? 4000 : cfg_.replyMs; }
 
     Config cfg_;
     bool linkUp_;
@@ -222,6 +224,7 @@ private:
     bool sendingHide_;       // the batch in flight is the hides, so barsHidden_ is only set once they went out
     bool restoreDue_;        // a restore is owed, but a batch or the link keeps it waiting
     uint32_t nativeGeneration_;
+    uint32_t pictureRefusals_;
     uint32_t textRefusals_;          // TextareaSetText answered with an error, since the start
     uint16_t lastRefusedText_;       // the handle of the last one
 };
@@ -252,6 +255,8 @@ public:
     // How many TextareaSetText calls the cluster refused since the start, and the last one's handle: a driver that sent
     // letters the font may lack sends that text again without them. Default 0: a test fake need not implement it.
     virtual uint32_t textRefusals(uint16_t* lastHandle) const { if (lastHandle) *lastHandle = 0; return 0; }
+    // hud264: how many calls marked optional (the colour picture's) were refused or not answered since the start.
+    virtual uint32_t pictureRefusals() const { return 0; }
 };
 
 // A Core on its own thread. attach() before the client's start(). The listener runs on the terminal's thread with no
@@ -282,6 +287,7 @@ public:
     bool measuring() const;
     bool claim();
     uint32_t textRefusals(uint16_t* lastHandle) const;
+    uint32_t pictureRefusals() const;
     TerminalStats stats() const;
     void logHealth();                             // one line, from main's 60 s loop
 

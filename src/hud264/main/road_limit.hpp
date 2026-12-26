@@ -1,10 +1,10 @@
 // road_limit.hpp - the posted limit of the road at a camera that only the phone knows (hud264, user 2026-12-23)
-// roads.bin, the posted limit of each road:
+// roads.bin comes from the state's node-link map (its.go.kr/nodelink, MAX_SPD), made by road_pack.cpp:
 //   "ROD1", u32 rows, u32 columns, then rows * columns + 1 x u32 = the first piece of each cell, then the pieces, 10 bytes each:
 //   {u16 x, u16 y, i16 dx, i16 dy, u8 limit km/h (0 = not known), u8 road rank}: a straight piece of a one-way road, in the way the
 //   traffic goes; cells of 0.02 degree from 33 N 124 E, 65536 units per cell. A piece lies in the cell it starts in, up to kPieceM long.
 // Only the cells around the car are read, and only while such a camera is ahead. From the car's place the road is followed for the metres to
-// the camera, straightest on.
+// the camera, straightest on. road_test.cpp compares the result with the EVO cameras' own limits.
 #ifndef HUD264_ROAD_LIMIT_HPP
 #define HUD264_ROAD_LIMIT_HPP
 

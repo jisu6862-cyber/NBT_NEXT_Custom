@@ -170,6 +170,9 @@ inline HandleSet handlesOf(const HudProfile& p) {
         h.allow(p.farUnit);
     }
     for (int i = 0; i < p.nHide; i++) h.allow(p.hide[i]);   // the surfaces we SetVisibility-off (NBT_HUD_HIDE)
+#ifdef HUD264
+    if (p.bmwFarLook) for (int i = 0x10; i <= 0x14; i++) h.allow(i);   // the colour picture's frame, texts, surfaces (sign_pic.hpp)
+#endif
     return h;
 }
 

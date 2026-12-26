@@ -1,6 +1,6 @@
 // section.hpp - average speed inside a speed-check section (hud264, user 2026-12-23)
 //
-// sections.bin : each section's start and end camera, its length along the road and the road between.
+// sections.bin (camdb/pack_sec.py, from the EVO map): each section's start and end camera, its length along the road and the road between.
 // SecRun starts as the car passes the start camera on the camera's own road, adds up the metres driven (the car's
 // speed over time, put right by its place on the section's road) and gives the average so far = metres driven / time since the start camera, and the metres left. It is
 // over at the end camera, or when the car leaves the section's road.

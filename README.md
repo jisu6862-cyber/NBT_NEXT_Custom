@@ -9,7 +9,7 @@ BMW 순정 **NBT 헤드유닛(x86, QNX)** 에 유선 **CarPlay / Android Auto**,
 ![License](https://img.shields.io/badge/license-GPL--3.0%20%2B%20PolyForm%20NC-blue) ![Head unit](https://img.shields.io/badge/head%20unit-BMW%20NBT%20(x86%20QNX)-black) ![Use](https://img.shields.io/badge/use-noncommercial-orange)
 
 > [!WARNING]
-> 취미 프로젝트예요. BMW, Apple, Google과 관계없어요. 실제 차에서 확인한 것은 **F31 2014 디젤 N47 엔진에서 테스트했습니다.
+> 취미 프로젝트예요. BMW, Apple, Google과 관계없어요. 실제 차에서 확인한 것은 **F31 2014 디젤 N47** 엔진에서 테스트했습니다.
 
 ## 기능
 
@@ -20,7 +20,7 @@ BMW 순정 **NBT 헤드유닛(x86, QNX)** 에 유선 **CarPlay / Android Auto**,
 | 안내 중 음악 크기 | 100 / 70 / 50 / 30 / Mute, 안내 음량 따로 조절 |
 | 차 GPS 전달 | 차의 위치와 바퀴 속도를 폰에 전달, 터널 내부 GPS 신호가 끊겼을 경우 차량의 속도를 Android Auto/Carplay로 전달하여 네비게이션 속도 유지 |
 | HUD 길안내 | 화살표, 거리, 도로명 (6WA 계기판 + HUD) | 
-| 과속카메라 HUD | 제한속도 표지, 남은 거리, 구간단속 평균속도. 80 이하 도로 600 m, 100 이상 1.1 km 전부터 | F30,31 6WA 전용 테스트 완료 2026-5 Load Map 기준 데이터 적용 완료)
+| 과속카메라 HUD | 제한속도 표지, 남은 거리, 구간단속 평균속도. 80 이하 도로 600 m, 100 이상 1.1 km 전부터 | F30,31 6WA 전용 테스트 완료 (2026-5 Load Map 기준 데이터 적용 완료) |
 | 진단·계기 앱 7가지 | 아래 표 |
 
 ### 앱 7가지
@@ -83,7 +83,7 @@ HUD 그림은 프로그램이 실제로 보내는 도형을 PC에서 그린 것�
 SSH도 안 되면 FAT32 USB에 `disable_aacp.txt`라는 빈 파일을 넣고 꽂은 채 재시작하세요. CarPlay / Android Auto 전체가 꺼져요.
 
 ## 카메라 자료
->Camera Date를 GPS와 연동하여 구현해줘요 주행중인 도로 코드와 맵핑된 카메라 정보를 GPS 신호에 따라 감지하고 안내해줘요
+>Camera Data를 GPS와 연동하여 구현해줘요 주행중인 도로 코드와 맵핑된 카메라 정보를 GPS 신호에 따라 감지하고 안내해줘요
 
 실제 표지판과 다를 수 있어요. **항상 도로의 표지판을 따르세요.**
 
@@ -94,7 +94,6 @@ SSH도 안 되면 FAT32 USB에 `disable_aacp.txt`라는 빈 파일을 넣고 꽂
 > [!CAUTION]
 > 재생 중에는 배기가스가 매우 뜨거워요. 마른 풀이나 탈 것 위에 세우지 말고, 실내에서 하지 마세요. 매연이 자주 쌓인다면 원인을 먼저 고치세요.
 
-##
 ## 폴더
 
 | 폴더 | 내용 |

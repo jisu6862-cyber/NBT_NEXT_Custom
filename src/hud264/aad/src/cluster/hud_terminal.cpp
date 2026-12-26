@@ -58,7 +58,7 @@ Core::Core(const Config& cfg)
       haveMovedTo_(false), compactSize_(false), proofPending_(false), currentNative_(false), ownFrameOn_(false),
       barsHidden_(false), sendingRestore_(false), frameOffSeen_(false), sendingHide_(false), restoreDue_(false),
       nativeGeneration_(0),
-      textRefusals_(0), lastRefusedText_(0) {
+      pictureRefusals_(0), textRefusals_(0), lastRefusedText_(0) {
     if (cfg_.maxInFlight == 0) cfg_.maxInFlight = 1;
     memset(&stats_, 0, sizeof(stats_));
 }
@@ -364,7 +364,7 @@ bool Core::merge(Batch& into, const Batch& b) {
     for (size_t i = 0; i < b.calls.size(); ++i) {
         const Call& c = b.calls[i];
         size_t k = 0;
-        if (c.fkt == kTextareaSetText || c.fkt == kPotentiometerSetValue)
+        if (c.fkt == kTextareaSetText || c.fkt == kPotentiometerSetValue || c.fkt == kAddBitmap)
             while (k < m.calls.size() && !(m.calls[k].fkt == c.fkt && m.calls[k].handle() == c.handle())) ++k;
         else
             k = m.calls.size();
@@ -551,6 +551,7 @@ void Core::onAnswer(const most::View& m, uint32_t now) {
     size_t i = 0;
     while (i < inFlight_.size() && !(inFlight_[i].fkt == m.fkt && (!byHandle || inFlight_[i].handle == h))) ++i;
     bool matched = i < inFlight_.size();
+    const bool optional = matched && inFlight_[i].allowTimeout;
     if (matched) {
         if (now - inFlight_[i].sentMs > cfg_.copyMs) ++stats_.slow;
         inFlight_.erase(inFlight_.begin() + i);
@@ -583,6 +584,12 @@ void Core::onAnswer(const most::View& m, uint32_t now) {
                 lastRefusedText_ = h;
             }
             finishIfDone(now);                          // matched only: an unrelated error still fails the terminal
+            return;
+        }
+        if (optional) {                                 // hud264: a call of the colour picture; the driver goes back to polygons
+            printf("[HudTerm] %s: picture refused, guidance kept\n", why);
+            ++pictureRefusals_;
+            finishIfDone(now);
             return;
         }
         fail(why, now);
@@ -670,16 +677,17 @@ void Core::tick(uint32_t now) {
         printf("[HudTerm] no answer to ImageGetSize in %u ms: still listening, the defaults meanwhile\n",
                (unsigned)cfg_.copyMs);
     }
-    while (status_ == kReady && !inFlight_.empty() && left(inFlight_[0].sentMs, cfg_.replyMs, now) == 0) {
+    while (status_ == kReady && !inFlight_.empty() && left(inFlight_[0].sentMs, replyMs(inFlight_[0]), now) == 0) {
         InFlight f = inFlight_.front();
         ++stats_.timeouts;
         char why[96];
-        snprintf(why, sizeof(why), "no answer to %03X %s handle %u in %u ms", f.fkt, fktName(f.fkt), f.handle, cfg_.replyMs);
+        snprintf(why, sizeof(why), "no answer to %03X %s handle %u in %u ms", f.fkt, fktName(f.fkt), f.handle, replyMs(f));
         if (!f.allowTimeout) {
             fail(why, now);
             break;
         }
-        printf("[HudTerm] %s, skipped optional media text\n", why);
+        printf("[HudTerm] %s, skipped (optional)\n", why);
+        if (f.fkt != kTextareaSetText) ++pictureRefusals_;
         inFlight_.erase(inFlight_.begin());
         f.sentMs = now;
         expireDropped(now);
@@ -696,7 +704,7 @@ void Core::tick(uint32_t now) {
 uint32_t Core::msUntilDeadline(uint32_t now) const {
     uint32_t d = 0xFFFFFFFFu;
     if (status_ == kReady && !inFlight_.empty()) {
-        uint32_t t = left(inFlight_[0].sentMs, cfg_.replyMs, now);
+        uint32_t t = left(inFlight_[0].sentMs, replyMs(inFlight_[0]), now);
         if (t < d) d = t;
     }
     if (navActive_ && !routeOn_) {
@@ -839,6 +847,13 @@ bool HudTerminal::measuredSize(int& w, int& h) const {
 uint32_t HudTerminal::textRefusals(uint16_t* lastHandle) const {
     pthread_mutex_lock(&lock_);
     uint32_t n = core_.textRefusals(lastHandle);
+    pthread_mutex_unlock(&lock_);
+    return n;
+}
+
+uint32_t HudTerminal::pictureRefusals() const {
+    pthread_mutex_lock(&lock_);
+    uint32_t n = core_.pictureRefusals();
     pthread_mutex_unlock(&lock_);
     return n;
 }

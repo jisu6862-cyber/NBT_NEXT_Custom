@@ -12,7 +12,7 @@
 // The limit of an announced camera comes from the police list (cam_limit.hpp): HUD264_CAMS=FILE, default
 // /var/opt/hmi/data/rw/NbtAndroidAutoRT/hud264/cameras.bin; without the file nothing changes.
 //
-// With a list that has directions (CAM3) the cameras are also announced by GPS alone while the phone guides, so
+// With a list that has directions (CAM3, the EVO map) the cameras are also announced by GPS alone while the phone guides, so
 // CarPlay, which sends no camera, has them too (HUD264_CAM_GPS=0: off). Since 2026-12-23 (user) also without guidance or a phone
 // (HUD264_CAM_IDLE=0: only while the phone guides).
 //
@@ -22,7 +22,11 @@
 // A camera only the phone knows shows the limit of the road at its place (road_limit.hpp, HUD264_ROADS=FILE, default roads.bin beside
 // the cameras; user 2026-12-23), the camera picture only where the map has none.
 //
-// usage: hud264 [--demo] [--state FILE] [--env FILE]
+// A 6WB cluster with a HUD (2026-12-25, own F10): KombiNav draws only on a 6WA. With --feed FILE this program draws nothing and
+// needs no MOST: it writes what the HUD is to show, with the same rules (the guidance, or the camera / section with its limit
+// and average), as a nav.state of its own with cam= and avg=, which nbt_cluster draws (its kFeed).
+//
+// usage: hud264 [--demo] [--state FILE] [--env FILE] [--feed FILE]
 //   --demo    a fixed sequence of maneuvers (parked tests without a phone)
 //   --env     KEY=VALUE lines applied before start (default /var/opt/hmi/data/rw/NbtAndroidAutoRT/hud264.env)
 // Defaults: NBT_CLUSTER=6wa, NBT_KOMBI_NAV=1 (the env file or the environment can change them).
@@ -138,6 +142,11 @@ void pbBytes(Buf& b, unsigned field, const Buf& d) {
 }
 void pbStr(Buf& b, unsigned field, const std::string& s) { pbBytes(b, field, Buf(s.begin(), s.end())); }
 
+// --feed: nav.state's lines this program does not know (a roundabout's exits and exit number, src), passed on with its type
+const char* g_feed = NULL;
+std::string g_extra;
+int g_extraType = -100;
+
 // ---- the navigation as JJ writes it ----
 // struct Nav: cam_track.hpp
 bool readState(const char* path, Nav& n) {
@@ -149,6 +158,7 @@ bool readState(const char* path, Nav& n) {
     if (len <= 0) return false;
     buf[len] = 0;
     Nav out;
+    std::string extra;
     char* save = NULL;
     for (char* line = strtok_r(buf, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         char* eq = strchr(line, '=');
@@ -168,7 +178,9 @@ bool readState(const char* path, Nav& n) {
         else if (!strcmp(k, "type2")) out.type2 = atoi(v);
         else if (!strcmp(k, "road2")) out.road2 = v;
         else if (!strcmp(k, "lanes")) out.lanes = v;
+        else if (g_feed) extra += std::string(k) + "=" + v + "\n";
     }
+    if (g_feed) { g_extra = extra; g_extraType = out.type; }
     n = out;
     return true;
 }
@@ -224,6 +236,33 @@ void sendPosition(const Nav& n) {
     nbt::kombinav::KombiNav::navStatusCallback(0x8007, &b[0], b.size(), &g_nav);
 }
 
+// --feed: on = something to show; cam = the sign's limit (0 none, 1 not known), avg = the average (-1 none). Written when it
+// changes and every 2 s (nbt_cluster takes a file older than 15 s for nothing)
+void feedOut(bool on, const Nav& n, int cam, int avg, double now) {
+    if (avg < 1) avg = -1;   // the first second of a section has no average yet
+    static std::string last;
+    static double at = -10;
+    std::string s = "status=2\n";
+    if (on) {
+        char b[256];
+        snprintf(b, sizeof(b), "status=%d\ntype=%d\nangle=%lld\nhas_angle=%d\ndist_m=%lld\nunit=%d\ntype2=%d\ncam=%d\navg=%d\n", n.status, n.type,
+                 n.angle, n.has_angle ? 1 : 0, n.dist_m, n.unit, n.type2, cam, avg);
+        s = b;
+        s += "dist_text=" + n.dist_text + "\nroad=" + n.road;
+        if (cam > 0 && avg >= 0) { snprintf(b, sizeof(b), " 평균 %d", avg); s += b; }
+        s += "\nroad2=" + n.road2 + "\nlanes=" + n.lanes + "\n";
+        if (cam <= 0 && n.type == g_extraType) s += g_extra;
+    }
+    if (s == last && now - at < 2) return;
+    last = s;
+    at = now;
+    const std::string tmp = std::string(g_feed) + ".tmp";
+    FILE* f = fopen(tmp.c_str(), "w");
+    if (!f) return;
+    const bool ok = fwrite(s.data(), 1, s.size(), f) == s.size();
+    if (fclose(f) == 0 && ok) rename(tmp.c_str(), g_feed);
+}
+
 bool stepChanged(const Nav& a, const Nav& b) {
     return a.type != b.type || a.has_angle != b.has_angle || a.angle != b.angle || a.road != b.road ||
            a.lanes != b.lanes || a.type2 != b.type2 || a.road2 != b.road2;
@@ -263,13 +302,25 @@ const Demo kDemo[] = {
 };
 
 // --panel-test: the camera's screen in every way it can look, 10 s each, for a photo (parked; evocam.ps1 test)
-struct PanelDemo { int type, limit, avg; const char* road; const char* dist; int m, unit; };
+struct PanelDemo { int type, limit, avg; const char* road; const char* dist; int m, unit; const char* pic; };
 const PanelDemo kPanelDemo[] = {
-    { 8, 0, -1, "1 길안내", "850", 850, 1 },
-    { 36, 60, -1, "2 신호과속", "490", 490, 1 },
-    { 36, 1, -1, "3 박스형", "420", 420, 1 },
-    { 36, 110, -1, "4 구간단속 시작", "820", 820, 1 },
-    { 36, 110, 104, "5 구간단속", "5.7", 5700, 3 },
+    { 8, 0, -1, "1 길안내", "850", 850, 1, "0" },
+    { 36, 60, -1, "2 신호과속", "490", 490, 1, "0" },
+    { 36, 1, -1, "3 박스형", "420", 420, 1, "0" },
+    { 36, 110, -1, "4 구간단속 시작", "820", 820, 1, "0" },
+    { 36, 110, 104, "5 구간단속", "5.7", 5700, 3, "0" },
+};
+
+// --colour-test: the colour picture (sign_pic.hpp) in every way it can be shown, 10 s each, for photos (parked; colour.ps1 test)
+const PanelDemo kColourDemo[] = {
+    { 36, 60, -1, "1 지금 표지", "490", 490, 1, "0" },
+    { 36, 60, -1, "2 색상표", "490", 490, 1, "4" },
+    { 36, 60, -1, "3 신호과속", "490", 490, 1, "1" },
+    { 36, 60, -1, "4 신호과속", "490", 490, 1, "2" },
+    { 36, 60, -1, "5 신호과속", "490", 490, 1, "3" },
+    { 8, 0, -1, "6 길안내", "850", 850, 1, "0" },
+    { 36, 110, 104, "7 구간단속", "5.7", 5700, 3, "1" },
+    { 36, 110, 104, "8 구간단속", "5.7", 5700, 3, "2" },
 };
 
 } // namespace
@@ -279,12 +330,14 @@ namespace nbt { namespace kombinav { volatile int g_hud264SpeedKmh = -1; volatil
 int main(int argc, char** argv) {
     const char* statePath = "/fs/ram3/nbt-aa-native/nav.state";
     const char* envPath = "/var/opt/hmi/data/rw/NbtAndroidAutoRT/hud264.env";
-    bool demo = false, panelTest = false;
+    bool demo = false, panelTest = false, colourTest = false;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--demo")) demo = true;
         else if (!strcmp(argv[i], "--panel-test")) demo = panelTest = true;
+        else if (!strcmp(argv[i], "--colour-test")) demo = panelTest = colourTest = true;
         else if (!strcmp(argv[i], "--state") && i + 1 < argc) statePath = argv[++i];
         else if (!strcmp(argv[i], "--env") && i + 1 < argc) envPath = argv[++i];
+        else if (!strcmp(argv[i], "--feed") && i + 1 < argc) g_feed = argv[++i];
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
     printf("[hud264] NBT-AAD v1.9.131 KombiNav/6WA HUD on plain NBT, input %s%s\n", demo ? "demo" : statePath,
@@ -297,10 +350,13 @@ int main(int argc, char** argv) {
     signal(SIGPIPE, SIG_IGN);
 
     if (getenv("HUD264_TAP") && atoi(getenv("HUD264_TAP")) == 1) { g_tapLeft = 300; g_most.setTap(&tapLog, NULL); }
-    g_nav.start(&g_most);
-    if (!g_most.start("HUD264_MOST"))
-        printf("[hud264] MOST client did not start: nothing can be drawn\n");
-    printf("[hud264] cluster driver: %s\n", g_nav.clusterName());
+    if (g_feed) printf("[hud264] writes %s for nbt_cluster (6WB), draws nothing itself\n", g_feed);
+    else {
+        g_nav.start(&g_most);
+        if (!g_most.start("HUD264_MOST"))
+            printf("[hud264] MOST client did not start: nothing can be drawn\n");
+        printf("[hud264] cluster driver: %s\n", g_nav.clusterName());
+    }
 
     Nav last;
     bool haveLast = false;
@@ -362,7 +418,7 @@ int main(int argc, char** argv) {
     nbt::kombinav::g_hud264LimitKmh = testLimit;
     while (!g_quit) {
         double now = nowS();
-        if (now - lastHealth >= 60) { g_most.logHealth(); g_nav.logHealth(); lastHealth = now;
+        if (now - lastHealth >= 60) { if (!g_feed) { g_most.logHealth(); g_nav.logHealth(); } lastHealth = now;
             if (haveCams) { printf("[limit] %u positions in 60 s\n", fixes); fixes = 0; } }
         if (haveCams) {
             lim.announced(cam.cameraM(now));
@@ -402,7 +458,8 @@ int main(int argc, char** argv) {
         if (panelTest) {
             const double t = now - demoT0;
             const unsigned k = (unsigned)(t / 10);
-            const PanelDemo& d = kPanelDemo[k % (sizeof(kPanelDemo) / sizeof(kPanelDemo[0]))];
+            const PanelDemo& d = colourTest ? kColourDemo[k % (sizeof(kColourDemo) / sizeof(kColourDemo[0]))]
+                                            : kPanelDemo[k % (sizeof(kPanelDemo) / sizeof(kPanelDemo[0]))];
             n.seq = (unsigned)(t * 2) + 1;
             n.status = 1;
             n.type = d.type;
@@ -415,6 +472,7 @@ int main(int argc, char** argv) {
             n.unit = d.unit;
             if (!demoStep || k + 1 != demoStep) {
                 demoStep = k + 1;
+                setenv("HUD264_SIGN_PIC", d.pic, 1);
                 nbt::kombinav::g_hud264LimitKmh = d.limit;
                 nbt::kombinav::g_hud264Avg = d.avg;
                 printf("[hud264] panel test %s\n", d.road);
@@ -461,7 +519,8 @@ int main(int argc, char** argv) {
                 secShow = false;
                 nbt::kombinav::g_hud264Avg = -1;
                 if (haveLast) nbt::kombinav::g_hud264EndNow = gpsMode;   // a camera goes at once, the guidance after its 8 s
-                if (lastStatus != 2 && haveLast) { sendStatus(2); lastStatus = 2; }
+                if (g_feed) feedOut(false, n, 0, -1, now);
+                else if (lastStatus != 2 && haveLast) { sendStatus(2); lastStatus = 2; }
                 if (gpsMode) printf("[limit] camera over (guidance ended)\n");
                 gpsMode = false;
                 latOn = latBlock = false;
@@ -589,6 +648,7 @@ int main(int argc, char** argv) {
             nbt::kombinav::g_hud264LimitKmh = testLimit ? testLimit : camShow ? gpsKmh : 0;
             nbt::kombinav::g_hud264Avg = avg;
         }
+        if (g_feed) feedOut(n.status == 1 || n.status == 3, n, nbt::kombinav::g_hud264LimitKmh, nbt::kombinav::g_hud264Avg, now);
         if (!haveLast || n.seq != rawSeq) {
             rawSeq = n.seq;
             const Nav raw = n;
@@ -598,8 +658,8 @@ int main(int argc, char** argv) {
                 printf("[gps-cam] %.1f %d km/h camera %s %s, limit %d, %s, average %d\n", now, carSpeed(now), n.dist_text.c_str(),
                        n.unit == 1 ? "m" : "km", gpsKmh, n.road.c_str(), (int)nbt::kombinav::g_hud264Avg);
             }
-            if (n.status != lastStatus && n.status > 0) { sendStatus(n.status); lastStatus = n.status; }
-            if (n.status == 1 || n.status == 3) {
+            if (!g_feed && n.status != lastStatus && n.status > 0) { sendStatus(n.status); lastStatus = n.status; }
+            if (!g_feed && (n.status == 1 || n.status == 3)) {
                 if (!haveLast || stepChanged(n, last)) sendState(n);
                 if (!haveLast || n.dist_m != last.dist_m || n.dist_text != last.dist_text || n.unit != last.unit ||
                     stepChanged(n, last))
@@ -611,7 +671,8 @@ int main(int argc, char** argv) {
         sleepMs(demo ? 250 : 100);
     }
     printf("[hud264] stopping: clearing the HUD\n");
-    g_nav.stop();
+    if (g_feed) unlink(g_feed);                       // nbt_cluster goes on with the phone's nav.state
+    else g_nav.stop();
     printf("[hud264] done\n");
     return 0;
 }
