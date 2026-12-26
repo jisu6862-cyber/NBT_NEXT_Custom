@@ -1,6 +1,6 @@
 # 설치 프로그램
 
-설치파일은 Install Folder - Instal launcher를 참조하세요
+설치 파일은 이 폴더의 `Setup Launcher.7z`를 받으세요.
 
 ```
 pip install -r requirements.txt
@@ -9,7 +9,7 @@ python nbt_next_installer.py
 
 창에서 F1x 또는 F3x를 고르고, 넣을 것을 확인하고 **설치 → 재시작**을 누르면 돼요.
 
-완성 폴더(`Install_Launcher`)에는 접속용 인증 파일 3개(`payload/slot/ca.pem`, `cert.pem`, `key.pem`)가 없어요. [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) 배포본의 `payload` 안에 있는 같은 이름의 파일을 넣어야 설치돼요. 다른 파일이면 확인 단계에서 멈춰요.
+`Setup Launcher.7z`를 풀고 `Setup Launcher.cmd`를 실행하세요. 압축을 풀지 않은 `Setup Launcher` 폴더에는 접속용 인증 파일 3개(`payload/slot/*.pem`)가 없어서 그대로는 설치되지 않아요.
 
 ## 명령줄
 
