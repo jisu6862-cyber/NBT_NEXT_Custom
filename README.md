@@ -21,6 +21,7 @@ BMW 순정 **NBT 헤드유닛(x86, QNX)** 에 유선 **CarPlay / Android Auto**,
 | 차 GPS 전달 | 차의 위치와 바퀴 속도를 폰에 전달, 터널 내부 GPS 신호가 끊겼을 경우 차량의 속도를 Android Auto/Carplay로 전달하여 네비게이션 속도 유지 |
 | HUD 길안내 | 화살표, 거리, 도로명 (6WA 계기판 + HUD) | 
 | 과속카메라 HUD | 제한속도 표지, 남은 거리, 구간단속 평균속도. 80 이하 도로 600 m, 100 이상 1.1 km 전부터 | F30,31 6WA 전용 테스트 완료 (2026-5 Load Map 기준 데이터 적용 완료) |
+| HUD 메뉴 | 차량정보에서 화살표 테두리, 카메라 색상, 6WA / 6WB 선택, USB로 카메라 업데이트 | 소스만 공개, 차에서 확인 전 |
 | 진단·계기 앱 7가지 | 아래 표 |
 
 ### 앱 7가지
@@ -123,6 +124,7 @@ SSH도 안 되면 FAT32 USB에 `disable_aacp.txt`라는 빈 파일을 넣고 꽂
 | [installer](installer) | 설치 프로그램과 시험 |
 | [src/carplay-aa](src/carplay-aa) | CarPlay / Android Auto 소스 (valinet/nbt-aacp + 우리 변경) |
 | [src/hud264](src/hud264) | HUD 길안내와 과속카메라 |
+| [src/hud-menu](src/hud-menu) | 차량정보의 HUD 메뉴 |
 | [src/apps](src/apps) | 앱 7가지 (myNBT-iD4-Apps + DPF, 고장 코드) |
 | [src/toolchain](src/toolchain) | QNX SDP 없이 쓰는 빌드 환경 |
 

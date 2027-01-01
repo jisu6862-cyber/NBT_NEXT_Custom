@@ -63,6 +63,9 @@ struct Stream {
     uint8_t channel;                // AA channel
     unsigned long long reported;   // frames (out + cut) already reported as consumed
     double carry;                  // fraction of a phone byte not reported yet
+    unsigned packet;               // the phone's last packet, in 48 kHz frames
+    long long lastIn, dryAt;       // ms: the last packet / ran dry while the phone still speaks (0 = no)
+    unsigned gaps;                 // times that happened
 
     void init(const char* n, unsigned r, unsigned ch, unsigned pre, unsigned maxq, unsigned cutto) {
         name = n; rate = r; channels = ch; prebuffer = pre; maxQueue = maxq; cutTo = cutto;
@@ -72,6 +75,7 @@ struct Stream {
         memset(&hq, 0, sizeof(hq));
         in = out = dry = cut = 0;
         reported = 0; carry = 0; cutFlag = false;
+        packet = 0; lastIn = dryAt = 0; gaps = 0;
     }
     void put(int16_t l, int16_t r) {
         if (count == cap) { rd = (rd + 1) % cap; --count; ++cut; }
@@ -88,6 +92,10 @@ struct Stream {
         const size_t frames = len / (2 * ch);
         const int16_t* s = (const int16_t*)pcm;
         in += frames;
+        packet = (unsigned)(frames * kRate / (rate ? rate : kRate));
+        lastIn = nowMs();
+        if (dryAt && lastIn - dryAt < 700) ++gaps;   // more came: that was a hole, not the end
+        dryAt = 0;
         if (rate == kRate || rate == 0) {
             for (size_t i = 0; i < frames; ++i) put(s[i * ch], s[i * ch + ch - 1]);
         } else if (!hqrs_init(&hq, rate, kRate)) {
@@ -119,7 +127,7 @@ struct Stream {
             if (count < prebuffer) return false;
             waiting = false;
         }
-        if (!count) { waiting = true; ++dry; return false; }
+        if (!count) { waiting = true; ++dry; if (active) dryAt = nowMs(); return false; }
         l = buf[2 * rd]; r = buf[2 * rd + 1];
         rd = (rd + 1) % cap; --count; ++out;
         return true;
@@ -176,7 +184,7 @@ bool g_ready = false;              // b8 built: the prompt output may take them,
 // voice-session: kVoice) the media stream goes to the prompt output with the guidance; after STOP it stays there until
 // no media sound has come for kVoiceQuietMs, so a reply that starts or ends after STOP is heard in full.
 const char* const kVoice = "/fs/ram3/nbt-aa-voice";
-const long long kVoiceQuietMs = 0;
+const long long kVoiceQuietMs = 500;
 bool g_voiceMedia = false;         // media goes to the prompt output, under g_mx
 // Music over b8 (2026-12-25, own F10 with the 2012 software NBT_D12505I: it refuses f3 and f6 as a source, "ERROR 42", but
 // builds b8): with NBT_AA_MUSIC_B8=1 the phone's music goes to the prompt output as well whenever it plays, so the car's own
@@ -367,11 +375,14 @@ void* gainPoll(void*) {
 
 double g_mFade = 0.0, g_mLastL = 0.0, g_mLastR = 0.0, g_mTailL = 0.0, g_mTailR = 0.0;
 
+const unsigned kMixReserve = 2400;   // a prompt's reserve on the main output: 50 ms
+
 // main output: media, plus guidance / system unless they go elsewhere
 void mixMain(int16_t* o, size_t frames) {
     const int gain = g_gainQ12;
     const double guide = g_voiceNow ? NAV_MUSIC_OTHER : g_navMusic / 100.0;   // the music under the guidance stream
     pthread_mutex_lock(&g_mx);
+    if (!g_elsewhere) g_s[S_GUIDE].prebuffer = g_s[S_SYSTEM].prebuffer = kMixReserve;
     for (size_t i = 0; i < frames; ++i) {
         int ml = 0, mr = 0, gl = 0, gr = 0, sl = 0, sr = 0;
         const bool m = !(g_voiceMedia && g_elsewhere) && !g_overMusic && g_s[S_MEDIA].take(ml, mr);   // else on the prompt output
@@ -421,10 +432,25 @@ void mixMain(int16_t* o, size_t frames) {
     pthread_mutex_unlock(&g_mx);
 }
 
+// The reserve of a prompt over b8 (2026-12-27, F10 with the 2012 software: the navigation's voice was choppy): there it is
+// all that is heard, so a packet that comes late or a writer that runs late is a hole in a word. 200 ms instead of the 50
+// ms of the main output (b8's own build time hides most of it), 80 ms more after each hole up to 400 ms. Never more than
+// 8 of the phone's packets: it sends at most 10 ahead (max_unacked) and would wait for us, as we for it.
+const unsigned kB8Reserve = 9600, kB8ReserveMax = 19200;
+const long long kB8LastWordMs = 250;   // nothing new for that long: the rest is played, however short
+void b8Reserve(Stream& t) {
+    unsigned want = kB8Reserve + t.gaps * 3840;
+    if (want > kB8ReserveMax) want = kB8ReserveMax;
+    if (t.packet && want > 8 * t.packet) want = 8 * t.packet;
+    t.prebuffer = want > kMixReserve ? want : kMixReserve;
+    if (t.waiting && t.count && (!t.active || nowMs() - t.lastIn >= kB8LastWordMs)) t.waiting = false;
+}
+
 // prompt output: guidance + system (+ media during the Assistant) once b8 is built, else silence
 void mixPrompt(int16_t* o, size_t frames) {
     pthread_mutex_lock(&g_mx);
     const bool go = g_elsewhere && g_ready;
+    if (go) { b8Reserve(g_s[S_GUIDE]); b8Reserve(g_s[S_SYSTEM]); }
     const int gain = g_gainQ12;
     for (size_t i = 0; i < frames; ++i) {
         int gl = 0, gr = 0, sl = 0, sr = 0, ml = 0, mr = 0;
@@ -491,8 +517,9 @@ struct Out {
     long long pkgMs;               // play time of one package
     long long lastWrite;           // ms of the last Out_Write
     unsigned long long polls, writes;   // GetNotification calls / packages written (stats)
+    long long slowest;             // the longest time between two packages, ms
 };
-Out g_main = {"main", "", 0, 0, false, 0, 0, 0, 0, 0, 0, 0, 0}, g_prompt = {"prompt", "", 0, 0, false, 0, 0, 0, 0, 0, 0, 0, 0};
+Out g_main = {"main", "", 0, 0, false, 0, 0, 0, 0, 0, 0, 0, 0, 0}, g_prompt = {"prompt", "", 0, 0, false, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 // Car 2026-11-18 with the decoder mode: our queue never ran dry and the phone was paced by the acks, yet the sound was
 // choppy at times while the CPU peaked (94 % over 0.1 s): with 2 packages io-amp has only one package (21 ms) of slack,
 // so a writer thread that runs late leaves a gap. Now 3 packages (one more in reserve, 64 ms in all) and the writer
@@ -523,7 +550,7 @@ bool openWith(Out& o, unsigned bytes, unsigned pkgs) {
     cfg.channels = o.multich ? kMultiChannels : 2; cfg.bytes_per_sample = 2; cfg.sample_rate = o.rate;
     cfg.endpoint_name = o.endpoint;
     cfg.channel_type = 1; cfg.sample_bits = 0; cfg.field_34 = 0x05555555; cfg.timeout_ms = 2000;
-    o.h = 0; o.primed = 0; o.lastWrite = 0;
+    o.h = 0; o.primed = 0; o.lastWrite = 0; o.slowest = 0;
     const int rc = a_open(&o.h, &cfg);
     printf("AA_MEDIA_OUT %s: A2I_Client_Open('%s', %u bytes x%u, %u ch %u Hz) rc=%d %s\n", o.name, o.endpoint, bytes,
            pkgs, o.frameBytes / 2, o.rate, rc, rc && a_err ? a_err(rc) : "");
@@ -536,6 +563,8 @@ bool openWith(Out& o, unsigned bytes, unsigned pkgs) {
 
 bool openOut(Out& o) {
     if (strstr(o.endpoint, "multich")) return openWith(o, 4096, 11) || openWith(o, 4096, 3);   // f3, see above
+    // b8: twice the packages (128 ms), so a writer that runs up to 100 ms late is not heard (2026-12-27)
+    if (&o == &g_prompt && g_pkgs == 3 && openWith(o, g_pkgBytes, 6)) return true;
     if (openWith(o, g_pkgBytes, g_pkgs)) return true;
     if (g_pkgBytes == 1024 && g_pkgs == 2) return false;
     return openWith(o, 1024, 2);   // car-tested 2026-11-18
@@ -571,7 +600,13 @@ bool pump(Out& o, void (*fill)(int16_t*, size_t)) {
     }
     ++o.primed;
     ++o.writes;
-    o.lastWrite = nowMs();
+    const long long at = nowMs();
+    if (o.lastWrite && at - o.lastWrite > o.slowest) o.slowest = at - o.lastWrite;
+    if (&o == &g_prompt && o.primed > primeCount(o) && o.lastWrite) {   // late: what was played meanwhile is filled up at once
+        const long long lost = (at - o.lastWrite) / o.pkgMs - 1;
+        if (lost > 0) o.primed = primeCount(o) - (unsigned)(lost < primeCount(o) ? lost : primeCount(o));
+    }
+    o.lastWrite = at;
     return true;
 }
 
@@ -711,7 +746,8 @@ void* promptWriter(void*) {
         if (now >= nextCheck) {
             nextCheck = now + (requested ? 10 : 50);
             const int src = carSource();
-            if (now >= nextSet) { separate = nav_separate(); nextSet = now + 1000; }   // "Separate navigation volume"
+            // "Separate navigation volume": on the hard disk, so never read while a prompt plays (2026-12-27)
+            if (!requested && now >= nextSet) { separate = nav_separate(); nextSet = now + 1000; }
             const double comp = requested ? nav_comp_read() : 1.0;
             // while listening to Android Auto (f3) prompts are mixed over the music (its level: nav_music.h), else over b8
             const bool onAa = src == -1 || src == (int)g_aaSource;
@@ -744,7 +780,7 @@ void* promptWriter(void*) {
             if (voice && !onAa && !g_voiceMedia) {
                 g_voiceMedia = true;
                 printf("AA_MEDIA_OUT Google Assistant while source %04x plays: media over b8 too\n", src < 0 ? 0xffff : src);
-            } else if (g_voiceMedia && !byMusic && (onAa || now - lastVoiceMedia >= kVoiceQuietMs)) {
+            } else if (g_voiceMedia && !byMusic && (onAa || (!voice && now - lastVoiceMedia >= kVoiceQuietMs))) {
                 g_voiceMedia = false;     // back to the main output
                 printf("AA_MEDIA_OUT Google Assistant over: media back on the main output\n");
             }
@@ -801,7 +837,8 @@ void* promptWriter(void*) {
                 pthread_mutex_lock(&g_mx);
                 g_ready = g_overMusic = false;
                 pthread_mutex_unlock(&g_mx);
-                printf("AA_MEDIA_OUT prompt over: b8 released\n");
+                printf("AA_MEDIA_OUT prompt over: b8 released (holes so far: guidance %u, system %u; reserve %u ms; slowest package %lld ms of %u in flight)\n",
+                       g_s[S_GUIDE].gaps, g_s[S_SYSTEM].gaps, g_s[S_GUIDE].prebuffer / 48, g_prompt.slowest, g_prompt.pkgs);
                 closeOut(g_prompt);
             }
         }

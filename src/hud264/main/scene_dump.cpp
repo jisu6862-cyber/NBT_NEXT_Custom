@@ -3,9 +3,11 @@
 //   SCENE name | POLY handle colour type x,y ... | TEXT handle utf16-hex | SHOW handle on | SWITCH hide show | CLEAR handle | # log
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <string>
 #include <map>
 #include "cluster/nav_core.hpp"
+#include "cluster/hud_menu.hpp"
 
 using namespace nbt;
 using namespace nbt::hudterm;
@@ -59,7 +61,16 @@ static void logFn(const char* l, void*) { printf("# %s\n", l); }
 struct Scene { const char* name; int type, limit; const char* road; const char* dist; long long m; int avg, unit; };
 
 int main() {
-    const Scene s[] = {
+    if (getenv("MENU")) { hudMenu().outline = atoi(getenv("MENU")); hudMenu().colour = atoi(strchr(getenv("MENU"), ',') + 1); }
+    const Scene menu[] = {
+        { "far", 8, 0, "테헤란로", "850", 850, -1, 1 },
+        { "near", 8, 0, "테헤란로", "60", 60, -1, 1 },
+        { "uturn", 10, 0, "테헤란로", "60", 60, -1, 1 },
+        { "round", 32, 0, "테헤란로", "60", 60, -1, 1 },
+        { "slight", 6, 0, "테헤란로", "60", 60, -1, 1 },
+        { "camera", 36, 60, "신호과속", "300", 300, -1, 1 },
+    };
+    const Scene all[] = {
         { "guide", 8, 0, "테헤란로", "850", 850, -1, 1 },
         { "cam60", 36, 60, "신호과속", "490", 490, -1, 1 },
         { "cam100", 36, 100, "과속단속", "950", 950, -1, 1 },
@@ -71,12 +82,14 @@ int main() {
         { "phone", 36, 60, "박스형", "420", 420, -1, 1 },
         { "back", 8, 0, "테헤란로", "330", 330, -1, 1 },
     };
+    const Scene* s = getenv("MENU") ? menu : all;
+    const size_t count = getenv("MENU") ? sizeof(menu) / sizeof(menu[0]) : sizeof(all) / sizeof(all[0]);
     DumpPort port;
     Hud6waDisplay d(port, k6wa, false);
     kombinav::Core core(d, Settings(), &logFn, NULL);
     unsigned seq = 0;
     double t = 10;
-    for (size_t i = 0; i < sizeof(s) / sizeof(s[0]); ++i) {
+    for (size_t i = 0; i < count; ++i) {
         printf("SCENE %s\n", s[i].name);
         g_hud264LimitKmh = s[i].limit;
         g_hud264Avg = s[i].avg;

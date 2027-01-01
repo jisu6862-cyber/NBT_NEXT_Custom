@@ -6,6 +6,7 @@
 // Factory-style HUD pictures for the 126x77 6WA HUD field using filled polygons and SetFillColor only (BMW's own
 // polylines rely on ImageSetLineColor 0x218 via op=Start, which is absent from ResultAck captures).
 #include "cluster/hudterm_junction.hpp"
+#include "cluster/hud_menu.hpp"
 
 #include <algorithm>
 #include <math.h>
@@ -140,7 +141,7 @@ inline void bmwFarArrow(uint8_t fill, Picture& out) {
     static const int kRim[7][2]  = { {52,68}, {52,40}, {43,40}, {59,24}, {75,40}, {66,40}, {66,68} };
     static const int kCore[7][2] = { {55,70}, {55,37}, {50,37}, {59,28}, {68,37}, {63,37}, {63,70} };
     bmw::addPoly(out, fill, kNoWidth, kPolygon, kRim, 7);
-    bmw::addPoly(out, kCut, kNoWidth, kPolygon, kCore, 7);
+    if (hudMenu().outline) bmw::addPoly(out, kCut, kNoWidth, kPolygon, kCore, 7);   // else filled (the HUD menu)
 }
 
 inline bool bmwSmallSymbol(const ShapeSpec& spec, uint8_t fill, Picture& out) {
@@ -206,6 +207,7 @@ inline void bmwRoundaboutRoads(bool hasAngle, int exitAngle, bool clockwise, int
                                uint8_t edge, uint8_t road, uint8_t fill, Picture& out) {
     const int mir = clockwise ? 60 : -1;
     const bool exitArm = hasAngle && exitAngle >= 1 && exitAngle <= 360;
+    if (exitArm && !hudMenu().outline) return;        // the driven way alone
     bmw::addDisc(out, edge, 60, 35, 44, 24, mir);
     bmw::addBar(out, edge, 60, 35, 0, 16, 36, 5, mir);
     if (exitArm) bmw::addBar(out, edge, 60, 35, exitAngle, 16, 22, 5, mir);
@@ -531,6 +533,7 @@ inline bool bmwNearRoads(int aa_type, bool has_exit_angle, int64_t exit_angle, c
     std::vector<Path> roads;
     Path route;
     if (!bmw::nearPaths(aa_type, has_exit_angle, exit_angle, roads, route)) return false;
+    if (!hudMenu().outline) return true;              // the arrow alone (the HUD menu)
     for (int pass = 0; pass < 2; ++pass) {
         const int w = pass ? 9 : 13;
         const uint8_t col = pass ? c.road : c.edge;
@@ -552,7 +555,8 @@ inline void bmwNearRoute(int aa_type, bool has_exit_angle, int64_t exit_angle, c
     if (!bmw::nearPaths(aa_type, has_exit_angle, exit_angle, roads, route)) return;
     Item it;
     it.colour = c.route;
-    it.poly = bmw::band(route, bmw::kRouteW, bmw::kRouteW, 15, 9);
+    it.poly = hudMenu().outline ? bmw::band(route, bmw::kRouteW, bmw::kRouteW, 15, 9)
+                                : bmw::band(route, 9, bmw::kRouteW, 15, 11);   // alone: as wide as its road was
     out.push_back(it);
 }
 

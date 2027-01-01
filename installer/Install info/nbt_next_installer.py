@@ -244,6 +244,20 @@ def send(car, chosen, log):
     car.put(('\n'.join(sums) + '\n').encode('ascii'), CAR + '/new/sums')
 
 
+SETUPS = {                                   # car/nbt_next.sh, idrive(): what the head unit's version means
+    '2012': ('2012년 이전 구성 (소리: b8)', 'setup for 2012 and older (sound: b8)'),
+    '2013': ('2013년 구성 (소리: F6)', 'setup for 2013 (sound: F6)'),
+    '2014': ('2014년 이후 구성 (소리: F3)', 'setup for 2014 and newer (sound: F3)'),
+}
+
+
+def show_version(car, log):
+    """The head unit's own version decides the setup; nothing to choose."""
+    ver, setup = car.script('version', live=False)[1].decode('ascii', 'replace').split()
+    log(L('iDrive 버전: %s → %s 자동 선택', 'iDrive version: %s -> %s, chosen by itself') % (
+        ver if ver != '?' else L('읽지 못함', 'not readable'), L(*SETUPS[setup])))
+
+
 def install(car, log, aa=True, hud=True, apps=(), engine='n47', settings=False, data=None, tank=50):
     # hud: False, True (6WA cluster and HUD) or '6wb'
     hud = aa and hud
@@ -282,6 +296,7 @@ def install(car, log, aa=True, hud=True, apps=(), engine='n47', settings=False, 
             log(L('my-data에 없는 자료: %s. 그 기능 없이 넣어요.', 'Not in my-data: %s. Installed without that.') % ', '.join(missing))
     car.begin()
     try:
+        show_version(car, log)
         room = str(sum(len(d) for d, _ in chosen.values()) // 1024 * 2 + 20000)
         car.script('check', 'aa' if aa else 'apps', room)
         send(car, chosen, log)
@@ -408,8 +423,19 @@ def window(args):
         ttk.Label(box, text=L('%s에 넣을 것 (연료 탱크 %d L)', 'For the %s (fuel tank %d l)') % (series, p['tank'])
                   ).grid(row=0, column=0, columnspan=4, sticky='w', pady=(0, 4))
         ttk.Checkbutton(box, text='CarPlay / Android Auto', variable=p['aa']).grid(row=1, column=0, sticky='w')
-        ttk.Checkbutton(box, text=L('HUD 길안내 + 과속카메라 - ', 'HUD guidance + speed cameras - ') + note,
-                        variable=p['hud']).grid(row=2, column=0, columnspan=2, sticky='w')
+        hud = ttk.Checkbutton(box, variable=p['hud'])
+        hud.grid(row=2, column=0, columnspan=2, sticky='w')
+
+        def cluster_changed(*_):                 # a 6WB shows the cameras itself, with or without a HUD: always part of it
+            wb = p['cluster'].get() == '6WB'
+            hud.configure(state='disabled' if wb else 'normal', text=(
+                L('계기판/HUD 길안내 + 과속카메라 (6WB 전체 적용) - ', 'Cluster/HUD guidance + speed cameras (every 6WB) - ') if wb else
+                L('HUD 길안내 + 과속카메라 - ', 'HUD guidance + speed cameras - ')) + note)
+            if wb:
+                p['hud'].set(True)
+        p['cluster'].trace_add('write', cluster_changed)
+        cluster_changed()
+
         ttk.Label(box, text=L('계기판', 'Cluster')).grid(row=2, column=2, sticky='w')
         ttk.Combobox(box, textvariable=p['cluster'], values=['6WA', '6WB'], state='readonly', width=6).grid(row=2, column=2, padx=(70, 0))
         ttk.Checkbutton(box, text=L('권장 화면 설정 (연결하면 바로 열기 등)', 'Recommended settings (open on connect, ...)'),
@@ -501,7 +527,8 @@ def window(args):
         apps = [a for a in APPS if p['apps'][a].get()]
         a, s, e = p['aa'].get(), p['settings'].get(), ENGINES[p['engine'].get()]
         h = p['hud'].get() and ('6wb' if p['cluster'].get() == '6WB' else True)
-        what = '%s, %s, %s, %d L\n\n' % (p['series'], p['engine'].get(), p['cluster'].get(), p['tank'])
+        what = '%s, %s, %s, %d L\n%s\n\n' % (p['series'], p['engine'].get(), p['cluster'].get(), p['tank'], L(
+            'iDrive 버전은 차에서 읽어 알맞은 구성으로 설치해요.', 'The iDrive version is read from the car and decides the setup.'))
         if messagebox.askyesno(NAME, what + L('차가 P에 있고 멈춰 있나요? 설치를 시작해요.', 'Is the car parked in P? The installation starts.')):
             go(lambda c: install(c, log, aa=a, hud=h, apps=apps, engine=e, settings=s, data=args.data, tank=p['tank']))
 

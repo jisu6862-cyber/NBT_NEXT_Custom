@@ -81,7 +81,8 @@ struct queue {
     unsigned cap, rd, count, reserve, start_reserve, max_q, cut_to;
     int waiting;
     unsigned long long in, out, dry, dropped;
-    long long last_in;
+    long long last_in, dry_at;   /* dry_at: ran dry (0 = no) */
+    unsigned gaps;               /* times more came right after that: a hole in a word */
 };
 
 enum { Q_MEDIA, Q_PROMPT, Q_N };
@@ -146,6 +147,7 @@ static int q_take(struct queue* q, int* l, int* r)
     if (!q->count) {
         q->waiting = 1;
         ++q->dry;
+        q->dry_at = ms_now();
         return 0;
     }
     *l = q->buf[2 * q->rd];
@@ -555,6 +557,9 @@ static void process_audio_packet(struct stream* s, short* dec, unsigned char* pc
     if (s->queue == Q_MEDIA)
         q_trim(&g_q[Q_MEDIA]);
     g_q[s->queue].last_in = ms_now();
+    if (g_q[s->queue].dry_at && g_q[s->queue].last_in - g_q[s->queue].dry_at < 700)
+        ++g_q[s->queue].gaps;
+    g_q[s->queue].dry_at = 0;
     if (s->queue == Q_PROMPT)
         prompt_began(s->type == 101);
     if (s->queue == Q_PROMPT) {
@@ -936,6 +941,7 @@ struct out {
     long long last_write, package_ms;
     int multich;                   /* input_multich_0 (f3): 8 channels at 44.1 kHz, else 2 at 48 kHz */
     unsigned rate, frame_bytes, buffers;
+    long long slowest;             /* the longest time between two packages, ms */
 };
 
 static struct a2i g_a2i;
@@ -986,6 +992,7 @@ static int out_open_with(struct out* o, unsigned buffers)
     o->h = 0;
     o->primed = 0;
     o->last_write = 0;
+    o->slowest = 0;
     r = g_a2i.open(&o->h, &c);
     if (r || !o->h) {
         say("audio: %s output %s (%u x 4096 bytes, %u ch %u Hz): open failed (%d %s)", o->name, o->endpoint, buffers,
@@ -1004,6 +1011,9 @@ static int out_open(struct out* o)
 {
     if (strstr(o->endpoint, "multich"))   /* f3, see above */
         return out_open_with(o, 11) && out_open_with(o, 3) ? -1 : 0;
+    /* b8: twice the packages (128 ms), so a writer that runs up to 100 ms late is not heard (2026-12-27) */
+    if (o == &g_prompt && out_open_with(o, 6) == 0)
+        return 0;
     return out_open_with(o, 3);
 }
 
@@ -1242,6 +1252,8 @@ static void mix_main(short* o, unsigned frames)
     double under;   /* the music's level under the prompt */
     pthread_mutex_lock(&g_m);
     under = g_prompt_nav ? g_nav_music / 100.0 : NAV_MUSIC_OTHER;
+    if (!g_elsewhere)
+        g_q[Q_PROMPT].reserve = RATE / 20;
     for (i = 0; i < frames; ++i) {
         int ml = 0, mr = 0, pl = 0, pr = 0, l, r;
         const int m = !g_over_music && q_take(&g_q[Q_MEDIA], &ml, &mr);   /* else in mix_prompt */
@@ -1289,11 +1301,25 @@ static void mix_main(short* o, unsigned frames)
     pthread_mutex_unlock(&g_m);
 }
 
+/* The reserve of a prompt over b8 (2026-12-27, F10 with the 2012 software: choppy navigation voice), as in aa_media_out.cpp:
+ * 200 ms instead of the main output's 50 ms, 80 ms more after each hole, up to 400 ms; what is left when nothing came for
+ * 250 ms is played, however short. */
+#define B8_LAST_WORD_MS 250
+static void b8_reserve(struct queue* q)
+{
+    unsigned ms = 200 + 80 * (q->gaps < 3 ? q->gaps : 3);
+    q->reserve = (unsigned)RATE / 1000 * (ms > 400 ? 400 : ms);
+    if (q->waiting && q->count && ms_now() - q->last_in >= B8_LAST_WORD_MS)
+        q->waiting = 0;
+}
+
 static void mix_prompt(short* o, unsigned frames)
 {
     unsigned i;
     const int gain = g_gain_q12;
     pthread_mutex_lock(&g_m);
+    if (g_elsewhere && g_ready)
+        b8_reserve(&g_q[Q_PROMPT]);
     for (i = 0; i < frames; ++i) {
         int l = 0, r = 0, p = 0;
         if (g_elsewhere && g_ready)
@@ -1350,7 +1376,17 @@ static int pump(struct out* o, void (*fill)(short*, unsigned))
         return 0;
     }
     ++o->primed;
-    o->last_write = ms_now();
+    {
+        const long long at = ms_now(), gap = o->last_write ? at - o->last_write : 0;
+        const unsigned full = o->buffers > 3 ? o->buffers - 1 : 2;
+        if (gap > o->slowest)
+            o->slowest = gap;
+        if (o == &g_prompt && o->primed > full && gap >= 2 * o->package_ms) {   /* late: fill up at once what was played */
+            const unsigned lost = (unsigned)(gap / o->package_ms - 1);
+            o->primed = full - (lost < full ? lost : full);
+        }
+        o->last_write = at;
+    }
     return 1;
 }
 
@@ -1549,7 +1585,8 @@ static void* prompt_thread(void* arg)
             next = now + (requested ? 10 : 50);
             src = car_source();
             ours = src == -1 || src == (int)g_opt.aux_source;
-            if (now >= next_set) {   /* "Separate navigation volume", once a second */
+            /* "Separate navigation volume": on the hard disk, so never read while a prompt plays (2026-12-27) */
+            if (!requested && now >= next_set) {
                 separate = nav_separate();
                 next_set = now + 1000;
             }
@@ -1612,7 +1649,8 @@ static void* prompt_thread(void* arg)
                 g_ready = g_over_music = 0;
                 pthread_mutex_unlock(&g_m);
                 out_close(&g_prompt);
-                say("audio: prompt over, b8 released");
+                say("audio: prompt over, b8 released (holes so far %u; reserve %u ms; slowest package %lld ms of %u in flight)",
+                    g_q[Q_PROMPT].gaps, g_q[Q_PROMPT].reserve / ((unsigned)RATE / 1000), g_prompt.slowest, g_prompt.buffers);
             }
         }
         if (g_prompt.h)

@@ -159,7 +159,7 @@ public:
             double e, n;
             offsetM(track_.back().p, p, e, n);
             const double dt = now - track_.back().t;
-            if (dt > 5 || e * e + n * n > (100 + 70 * dt) * (100 + 70 * dt)) reset();      // a gap or a jump
+            if (dt > 8 || e * e + n * n > (100 + 70 * dt) * (100 + 70 * dt)) reset();      // a gap or a jump
         }
         Pt q; q.p = p; q.t = now;
         track_.push_back(q);
@@ -295,7 +295,7 @@ public:
             double e, n;
             offsetM(last_, me, e, n);
             const double dt = now - lastT_, m = sqrt(e * e + n * n);
-            if (dt > 5 || m > 100 + 70 * dt) { seen_.clear(); track_.clear(); ann_ = -1; v_ = -1; }   // a gap or a jump: start again
+            if (dt > kGapS || m > 100 + 70 * dt) { seen_.clear(); track_.clear(); ann_ = -1; v_ = -1; }   // a gap or a jump: start again
             else if (dt >= 0.5) v_ = v_ < 0 ? m / dt : (v_ + m / dt) / 2;
         }
         last_ = me; lastT_ = now; haveLast_ = true;
@@ -428,6 +428,7 @@ public:
     double speedKmh() const { return v_ < 0 ? -1 : v_ * 3.6; }
     double lastFix() const { return haveLast_ ? lastT_ : -1e9; }
 
+    static const int kGapS = 8;              // seconds without a position: start again (own F10: one every 2 s, some missing)
     static const int kRangeM = 3000;
     static const int kFastKmh = 80, kFarM = 1100, kHoldM = 1200;
     static int howEarlyM(double kmh) { return kmh >= 100 ? kFarM : kmh > 80 ? 1000 : 600; }

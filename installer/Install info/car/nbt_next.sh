@@ -1,6 +1,6 @@
 #!/bin/sh
 # NBT NEXT Custom, the head unit's side of the installer (nbt_next_installer.py sends it and the files, then runs it).
-#   status | check aa | check apps | verify | install-aa hud|hudwb|nohud | install-apps App... | undo-aa | undo-apps
+#   version | status | check aa | check apps | verify | install-aa hud|hudwb|nohud | install-apps App... | undo-aa | undo-apps
 #   hudtest [hudwb] | settings | logs | reset
 # hud: 6WA cluster and HUD (hud264 draws, no nbt_cluster); hudwb: 6WB cluster and HUD (nbt_cluster draws, hud264 --feed
 # gives it the cameras: package file hud-6wb)
@@ -16,6 +16,7 @@ D=$W/NbtNext
 N=$D/new
 B=$D/backup
 G=${NN_RULES:-/opt/hmi/data/ro/app/hmigenengine/hmigen_generationrules.pbg}
+V=${NN_VERSION:-/opt/sys/etc/nbt_version.txt}
 APPS="AccelerationTimer BoostSport GForce TripAndFuel BoostAndTorque DpfStatus FaultCodes"
 
 sum() { set -- $(cksum "$1" 2>/dev/null); echo "$1 $2"; }
@@ -26,9 +27,27 @@ moving() {
     v=$(sed -n 's/.*"speedActual":\([0-9]*\).*/\1/p' $R/nbt-aa-trip 2>/dev/null | tail -1)
     test -n "$v" && test "$v" -gt 0
 }
+# The head unit's own version, e.g. NBT_D12505I (letter, year 12, week 50), decides the setup (2026-12-27). $src: the sound
+# source written to the package file audio-source, empty = F3, the default.
+#   to 2012   b8  refuses F3 and F6 ("ERROR 42", F10 with NBT_D12505I): music over the prompts' connection b8
+#   2013      f6  plays nothing on F3 (F30 with NBT_B13322A)
+#   from 2014     F3
+# Not readable: by what the head unit offers, MOST interface below 4.4 = 2012. The older sizes and layouts themselves (MOST
+# interface, position ring, menu, arrow files) are found by the programs.
+idrive() {
+    ver=$(sed -n '1s/^\([A-Za-z]*_[0-9A-Za-z]*\).*/\1/p' $V 2>/dev/null)
+    year=$(echo "$ver" | sed -n 's/^NBT_[A-Z]\([0-9][0-9]\).*/\1/p')
+    if test -z "$year" && grep '^ *[0-9][0-9]*  *[^ ][^ ]*  *<[0-9.]*>  *MOSTSubSystemIntel\.DSYSMOSTServer 4\.[0-3]' ${NN_BROKER:-/srv/servicebroker} >/dev/null 2>&1; then year=12; fi
+    case $year in
+        0?|10|11|12) setup=2012; src=b8 ;;
+        13) setup=2013; src=f6 ;;
+        *) setup=2014; src= ;;
+    esac
+}
 ours() { for q in $APPS; do test "$q" = "$1" && return 0; done; return 1; }
 
 show() {
+    idrive; echo "iDrive: ${ver:-version not readable} (setup $setup)"
     if test -e $T/slot; then
         x=$(runs)
         echo "AA/CarPlay: slot running ${x:-unknown}, slot from the next start $(want)"
@@ -57,6 +76,7 @@ show() {
 check() {
     case $(uname -m) in x86*|i386|i486|i586|i686) ;; *) refuse "not an x86 NBT ($(uname -m)): NBT EVO is not supported" ;; esac
     test -d $W || refuse "$W is not there: not an NBT head unit"
+    idrive; case $ver in NBT_*|'') ;; *) refuse "iDrive version $ver: only NBT is supported" ;; esac
     moving && refuse "the car is moving"
     if test "$1" = aa; then
         for q in $P/NbtAad /opt/hmi/ID5/data/ro/Plugins/NbtAad; do test -d $q && refuse "another Android Auto solution (NbtAad) is installed: remove it first"; done
@@ -117,6 +137,9 @@ flag() {   # flag NAME [TEXT]: a settings file this car does not have yet; undo 
 }
 
 flags() {
+    idrive                                                       # ours from an earlier version of the iDrive goes first
+    if test -e $B/aa/made-audio-source; then rm -f $T/audio-source $B/aa/made-audio-source || return 1; fi
+    if test -n "$src"; then flag audio-source $src || return 1; fi
     if test $mode = hudwb; then
         flag cluster-6wb && flag hud-6wb || return 1
         if test -e $T/cluster-off; then mkdir -p $B/aa && mv $T/cluster-off $B/aa/cluster-off || return 1; fi
@@ -210,7 +233,7 @@ undo_aa() {
     if test ! -e $B/aa/half; then
         echo $x > $T/slot.tmp && mv -f $T/slot.tmp $T/slot || exit 1
         test -e $B/aa/made-cluster-off && rm -f $T/cluster-off
-        for q in car-gps-on cluster-6wb hud-6wb option-settings; do test -e $B/aa/made-$q && rm -f $T/$q; done
+        for q in car-gps-on cluster-6wb hud-6wb option-settings audio-source; do test -e $B/aa/made-$q && rm -f $T/$q; done
         test -e $B/aa/cluster-off && mv $B/aa/cluster-off $T/cluster-off
         test -e $B/aa/made-hud264 && rm -rf $T/hud264
         test -d $B/aa/hud264 && test ! -d $T/hud264 && mv $B/aa/hud264 $T/hud264
@@ -257,6 +280,7 @@ undo_apps() {
 
 action=$1; shift
 case $action in
+version) idrive; echo "${ver:-?} $setup" ;;
 status) show ;;
 check) check "$@" ;;
 verify) verify ;;

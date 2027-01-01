@@ -43,6 +43,7 @@
 #include <vector>
 
 #include "cluster/nav_core.hpp"
+#include "cluster/hud_menu.hpp"
 #include "most/client.hpp"
 #include "cam_track.hpp"
 #include "cam_limit.hpp"
@@ -248,6 +249,8 @@ void feedOut(bool on, const Nav& n, int cam, int avg, double now) {
         snprintf(b, sizeof(b), "status=%d\ntype=%d\nangle=%lld\nhas_angle=%d\ndist_m=%lld\nunit=%d\ntype2=%d\ncam=%d\navg=%d\n", n.status, n.type,
                  n.angle, n.has_angle ? 1 : 0, n.dist_m, n.unit, n.type2, cam, avg);
         s = b;
+        snprintf(b, sizeof(b), "colour=%d\n", nbt::hudMenu().colour);   // the 6WB program's sign
+        s += b;
         s += "dist_text=" + n.dist_text + "\nroad=" + n.road;
         if (cam > 0 && avg >= 0) { snprintf(b, sizeof(b), " 평균 %d", avg); s += b; }
         s += "\nroad2=" + n.road2 + "\nlanes=" + n.lanes + "\n";
@@ -261,6 +264,33 @@ void feedOut(bool on, const Nav& n, int cam, int avg, double now) {
     if (!f) return;
     const bool ok = fwrite(s.data(), 1, s.size(), f) == s.size();
     if (fclose(f) == 0 && ok) rename(tmp.c_str(), g_feed);
+}
+
+// A choice made on iDrive's page "HUD" is shown for 8 s (the page writes the file: "arrow" or "camera"), so it can be seen without a
+// route. Only while the car stands and nothing else is to be shown.
+const char* const kSample = "/fs/ram3/nbt-hud-sample";
+int sampleDue() {                                     // 0 none, 1 arrow, 2 camera
+    struct stat st;
+    const char* p = getenv("HUD264_SAMPLE") ? getenv("HUD264_SAMPLE") : kSample;
+    if (stat(p, &st) != 0) return 0;
+    const long age = (long)(time(NULL) - st.st_mtime);
+    if (age < 0 || age > 8) return 0;
+    char c = 0;
+    FILE* f = fopen(p, "r");
+    if (!f) return 0;
+    const bool ok = fread(&c, 1, 1, f) == 1;
+    fclose(f);
+    return !ok ? 0 : c == 'c' ? 2 : c == 'a' ? (age < 4 ? 1 : 3) : 0;   // the arrow far away, then near
+}
+void sampleNav(int kind, int colour, Nav& n) {
+    n.seq = 2000000 + kind + 10 * colour;
+    n.status = 1;
+    n.type = kind == 2 ? 36 : 8;
+    n.has_angle = false; n.angle = 0; n.type2 = -1;
+    n.road = kind == 2 ? "색상 미리보기" : "화살표 미리보기";
+    n.dist_m = kind == 2 ? 300 : kind == 1 ? 850 : 60;
+    n.dist_text = kind == 2 ? "300" : kind == 1 ? "850" : "60";
+    n.unit = 1;
 }
 
 bool stepChanged(const Nav& a, const Nav& b) {
@@ -374,6 +404,8 @@ int main(int argc, char** argv) {
     CamLimit lim(cams);
     CamRank rank(cams);
     CamPick pick;
+    TurnHide turnHide;
+    double stepOdo = 0;                               // metres driven when the phone last sent its step
     const bool gpsCams = haveCams && cams.directions() && !(getenv("HUD264_CAM_GPS") && atoi(getenv("HUD264_CAM_GPS")) == 0);
     const bool idleCams = gpsCams && !(getenv("HUD264_CAM_IDLE") && atoi(getenv("HUD264_CAM_IDLE")) == 0);
     if (gpsCams) printf("[limit] the list has directions: cameras by GPS %s\n", idleCams ? "always" : "while the phone guides");
@@ -409,6 +441,10 @@ int main(int argc, char** argv) {
     bool latList = false;                             // the limit is the list camera's, not the road's
     std::string latKind;
     const double camEndM = getenv("HUD264_CAM_END_M") ? atof(getenv("HUD264_CAM_END_M")) : 30;
+    std::string menuPath(camPath);
+    menuPath = menuPath.substr(0, menuPath.rfind('/') + 1) + "menu.cfg";
+    double lastMenu = -10;
+    int sample = 0;
     unsigned gpsSeq = 1000000;
     long long gpsDist = -1;
     int gpsKmh = 0;
@@ -420,6 +456,17 @@ int main(int argc, char** argv) {
         double now = nowS();
         if (now - lastHealth >= 60) { if (!g_feed) { g_most.logHealth(); g_nav.logHealth(); } lastHealth = now;
             if (haveCams) { printf("[limit] %u positions in 60 s\n", fixes); fixes = 0; } }
+        if (!demo && now - lastMenu >= 0.5) {             // iDrive's page "HUD"
+            lastMenu = now;
+            if (nbt::hudMenu().read(menuPath.c_str())) {
+                printf("[menu] outline %d, colour %d\n", nbt::hudMenu().outline, nbt::hudMenu().colour);
+                haveLast = false;
+            }
+            Nav g;
+            sample = sampleDue();
+            if (sample && (carSpeed(now) >= 5 || (now - rank.lastFix() < 3 && rank.speedKmh() >= 8) ||
+                           (aaRunning(now) && readState(statePath, g) && (g.status == 1 || g.status == 3)))) sample = 0;
+        }
         if (haveCams) {
             lim.announced(cam.cameraM(now));
             if (now - lastPoll >= 0.25) {
@@ -495,6 +542,15 @@ int main(int argc, char** argv) {
             n.dist_text = b;
             n.unit = 1;   // metres
             if (k != demoStep) { demoStep = k; printf("[hud264] demo step %u: type %d %s\n", k, d.type, d.road); }
+        } else if (sample) {
+            sampleNav(sample, nbt::hudMenu().version, n);
+            if (!gpsMode) { haveLast = false; printf("[menu] sample on the HUD\n"); }
+            gpsMode = true;                               // goes at once when it is over, as a camera
+            latOn = latBlock = haveFeed = secShow = false;
+            pick.reset();
+            cam.reset();
+            nbt::kombinav::g_hud264LimitKmh = sample == 2 ? 60 : 0;
+            nbt::kombinav::g_hud264Avg = -1;
         } else {
             // 2026-12-12 (user, after the road test): a camera only while Android Auto guides AND the phone announces it
             // (the navigation app knows the direction; the police list has none, so GPS alone showed intersection cameras
@@ -508,11 +564,16 @@ int main(int argc, char** argv) {
             if (carV < 0) carV = rank.speedKmh() > 0 ? rank.speedKmh() : 0;
             if (now - odoT < 3) odo += carV / 3.6 * (now - odoT);
             odoT = now;
-            if (gpsCams && (guiding || idleCams) && now - rank.lastFix() < 3 && rank.announced(gpsIdx, gpsM)) {
+            // metres to the phone's next step now: what is driven since its last message taken off. After kSilentM without one (the
+            // app sends nothing more, or only seldom) the step says nothing about the cameras any more
+            static const double kSilentM = 250;
+            double gone = odo - stepOdo;
+            const double stepM = guided.dist_m < 0 || gone > kSilentM ? -1 : guided.dist_m > gone ? guided.dist_m - gone : gone < 60 ? 0 : -1;
+            if (gpsCams && (guiding || idleCams) && now - rank.lastFix() < CamRank::kGapS && rank.announced(gpsIdx, gpsM)) {
                 gpsM -= carV / 3.6 * (now - rank.lastFix());
                 if (gpsM < 0) gpsM = 0;
-                if (guiding && haveFeed && turnsBefore(guided.type, (double)guided.dist_m, gpsM)) gpsM = -1;
-            } else gpsM = -1;
+                if (guiding && haveFeed && turnHide.hide((int)gpsIdx, guided.type, stepM, gpsM, now)) gpsM = -1;
+            } else { gpsM = -1; if (!rank.announced(gpsIdx, gone)) turnHide.reset(); }
             const bool secUp = haveSecs && run.shown() && (guiding || idleCams);
             if (!guiding && gpsM < 0 && !secUp) {
                 pick.reset();
@@ -535,6 +596,7 @@ int main(int argc, char** argv) {
                 latOn = latBlock = false; haveFeed = false; cam.reset();
             } else if (!haveFeed || n.seq != feedSeq) {   // every phone message goes through CamTrack, whatever is shown
                 feedSeq = n.seq;
+                stepOdo = odo;
                 haveFeed = true;
                 const int kmh = carSpeed(now);
                 nbt::kombinav::g_hud264SpeedKmh = kmh;
@@ -602,8 +664,8 @@ int main(int argc, char** argv) {
                 }
             }
             const CamPick::Src src = pick.choose(latOn ? latD0 - latDriven : -1, gpsM, odo, camEndM);
-            const bool secNow = secUp && !(guiding && haveFeed && run.active() && stepFirst(guided.type, (double)guided.dist_m, run.limit()) &&
-                                           guided.dist_m < run.leftM(now, carV));
+            const bool secNow = secUp && !(guiding && haveFeed && run.active() && stepFirst(guided.type, stepM, run.limit()) &&
+                                           stepM < run.leftM(now, carV));
             if (secNow != secShow) {
                 secShow = secNow;
                 haveLast = false;

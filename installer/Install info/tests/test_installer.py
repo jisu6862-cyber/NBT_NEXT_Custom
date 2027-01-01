@@ -143,6 +143,48 @@ def t_old_idrive():
     sh('rm -r ' + rules)
 
 
+def t_version():
+    """The head unit's own version decides the sound source; a file of the driver's stays; undo leaves nothing."""
+    f, broker = '/opt/sys/etc/nbt_version.txt', '/srv/servicebroker'
+    line = '  7 abc <1.2> MOSTSubSystemIntel.DSYSMOSTServer 4.%d'
+    source = lambda: sh('cat %s/audio-source 2>/dev/null || echo none' % RT).strip()
+    for ver, most, want, setup in (('NBT_D12505I', 3, 'b8', 'sound: b8'), ('NBT_A11123X', None, 'b8', 'sound: b8'), ('NBT_B13322A', 4, 'f6', 'sound: F6'),
+                                   ('NBT_G14024I', 4, 'none', 'sound: F3'), ('NBT_L15184A', 4, 'none', 'sound: F3'), ('NBT_N16094A', 4, 'none', 'sound: F3'),
+                                   ('', 3, 'b8', 'not readable'), ('', 4, 'none', 'not readable'), ('', None, 'none', 'not readable')):
+        sh('mkdir -p /opt/sys/etc /srv; rm -f %s %s' % (f, broker))
+        if ver:
+            sh("echo '%s' > %s" % (ver + '\r', f))
+        if most is not None:
+            sh("echo '%s' > %s" % (line % most, broker))
+        for car, hud in ((empty_car, '6wb'), (used_car, '6wb')) if ver == 'NBT_D12505I' else ((used_car, False),):
+            car()
+            before = tree()
+            for _ in (1, 2) if hud else (1,):                                                       # new, then an update
+                text = with_car(lambda c: nn.install(c, lines.append, hud=hud, data=DATA))
+                assert sh('cat %s/slot' % RT) == ('a\n' if car is empty_car else 'b\n')
+                assert source() == want and setup in text and (ver or 'not readable') in text, (ver, most, source(), text)
+            with_car(lambda c: nn.undo(c, lines.append))
+            assert tree() == before, tree()
+    sh("echo NBT_D12505I > %s" % f)                                                                 # the iDrive was updated since
+    empty_car()
+    with_car(lambda c: nn.install(c, lines.append, hud=False))
+    assert source() == 'b8'
+    sh("echo NBT_L15184A > %s" % f)
+    with_car(lambda c: nn.install(c, lines.append, hud=False))
+    assert source() == 'none' and 'iDrive: NBT_L15184A (setup 2014)' in with_car(lambda c: nn.simple(c, 'status'))
+    used_car()                                                                                       # the driver's own choice
+    sh("echo NBT_D12505I > %s; echo f6 > %s/audio-source" % (f, RT))
+    before = tree()
+    with_car(lambda c: nn.install(c, lines.append, hud='6wb', data=DATA))
+    assert source() == 'f6'
+    with_car(lambda c: nn.undo(c, lines.append))
+    assert tree() == before, tree()
+    sh("echo NBTevo_W18352I > %s" % f)
+    with_car(lambda c: nn.install(c, lines.append, hud=False), 'only NBT is supported')
+    assert tree() == before, tree()
+    sh('rm -f %s %s' % (f, broker))
+
+
 def t_6wb():
     """A 6WB cluster with a HUD: nbt_cluster draws, hud264 --feed finds the cameras; new, after "no HUD", used car, HUD test."""
     rules = '/opt/hmi/data/ro/app/hmigenengine'
@@ -276,6 +318,7 @@ if __name__ == '__main__':
             Path(DATA, 'sections.bin').write_bytes(b'SEC1' + b'\0' * 700)
             for name, check in [('wrong password', t_password), ('a car with nothing on it, then undo', t_fresh),
                                 ('an iDrive of 2012: the menu type', t_old_idrive),
+                                ('the iDrive version decides the setup', t_version),
                                 ('a 6WB cluster with its HUD', t_6wb), ('a car with AA/CarPlay, then undo', t_used), ('undo while the new version runs', t_two_steps),
                                 ('apps only, N55', t_apps_only), ('refusals, damaged file, lost connection', t_refusals),
                                 ('HUD test, logs, wrong camera file', t_rest)]:

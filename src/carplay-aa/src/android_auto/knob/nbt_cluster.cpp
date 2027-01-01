@@ -976,14 +976,14 @@ void gvPair(unsigned a, unsigned& cur, const gv::Items& v) {
 bool isRoundabout(int type) {
     return type == 32 || type == 33 || type == 34 || type == 35 || type == 43 || type == 44 || type == 45 || type == 46;
 }
-struct Nav { int status, type, unit, type2, speedLimit, exitNo, cam, avg; long long angle, dist; bool hasAngle, screen, alert, feed; long mtime; std::string distText, road, road2, lanes, exits; };
+struct Nav { int status, type, unit, type2, speedLimit, exitNo, cam, avg, colour; long long angle, dist; bool hasAngle, screen, alert, feed; long mtime; std::string distText, road, road2, lanes, exits; };
 bool readNav(Nav& n) {
     struct stat st;
     const bool feed = !g_6wa && stat(kFeed, &st) == 0 && time(0) - (long)st.st_mtime < 15;
     if (!feed && stat(kNav, &st) != 0) return false;
     FILE* f = fopen(feed ? kFeed : kNav, "r");
     if (!f) return false;
-    n = Nav(); n.feed = feed; n.cam = 0; n.avg = -1; n.status = n.type = n.unit = n.speedLimit = n.exitNo = 0; n.type2 = -1; n.angle = 0; n.dist = -1; n.hasAngle = n.screen = n.alert = false; n.mtime = (long)st.st_mtime;
+    n = Nav(); n.feed = feed; n.cam = 0; n.avg = -1; n.colour = 1; n.status = n.type = n.unit = n.speedLimit = n.exitNo = 0; n.type2 = -1; n.angle = 0; n.dist = -1; n.hasAngle = n.screen = n.alert = false; n.mtime = (long)st.st_mtime;
     char line[300];
     while (fgets(line, sizeof(line), f)) {
         size_t l = strlen(line);
@@ -1004,6 +1004,7 @@ bool readNav(Nav& n) {
         else if (!strncmp(line, "exitno=", 7)) n.exitNo = atoi(line + 7);
         else if (!strncmp(line, "src=screen", 10)) n.screen = true;
         else if (feed && !strncmp(line, "cam=", 4)) n.cam = atoi(line + 4);
+        else if (feed && !strncmp(line, "colour=", 7)) n.colour = atoi(line + 7);   // iDrive's page HUD (2027-01-01)
         else if (feed && !strncmp(line, "avg=", 4)) n.avg = atoi(line + 4);
     }
     fclose(f);
@@ -1421,13 +1422,15 @@ double bigNumber(const Xf& x, const char* num, double cx, double cy, double q, b
     }
     return w;
 }
-void camSign(int limit, int avg, bool hud) {
+// colour: 1 as it was, 2 all in 7 (white), 3 all in 5: not yet seen on a car
+void camSign(int limit, int avg, bool hud, int colourNo = 1) {
     Xf x; if (hud) x = hudXf(); else { x.s = 1; x.dx = x.dy = 0; }
     const int w = hud && g_hudPlaneW >= 40 ? g_hudPlaneW : hud ? 176 : 221, h = hud && g_hudPlaneH >= 40 ? g_hudPlaneH : hud ? 116 : 158;
     // the HUD's distance stands above, down to y 38.5 of 116 (hudSign)
     const double top = hud ? h * 0.36 : 12, r = floor((h - top - (hud ? 4 : 12)) / 2), cy = top + r;
     const double cx = avg >= 0 ? r + (hud ? 6 : 10) : floor(w / 2.0), rim = floor(r * 0.17), lw = hud ? 4 : 7;
-    const uint8_t ring = kHudSignRing, ink = hud ? kHudSignDigits : kColour;
+    const uint8_t own = colourNo == 2 ? 7 : colourNo == 3 ? 5 : 0;
+    const uint8_t ring = own ? own : kHudSignRing, ink = own ? own : hud ? kHudSignDigits : kColour;
     colour(kDraw, ring);
     for (int k = 0; k < 20; ++k) {
         std::vector<Pt> p(4);
@@ -2090,7 +2093,7 @@ int main(int argc, char** argv) {
     int drawn = -1000, drawnExit = 0, drawnLimit = 0, drawnWhere = 0, hudLimit = 0; long long drawnAngle = -999; std::string drawnExits, drawnLanes; int drawnExitNo = 0;
     bool drawnAlert = false, hudAlert = false;
     unsigned drawnTune = 0;
-    int drawnCam = 0, drawnAvg = -1;
+    int drawnCam = 0, drawnAvg = -1, drawnColour = 1;
     std::string shownStreet = "\x01", shownHudStreet, shown6waStreet = "\x01", shownDist = "\x01", shownUnit = "\x01", shownShield, shownHudShield;
     int lastBar = -1; unsigned lastBmw = 0;
     // BMW's own shapes: the view kind drawn (gv::kFar ...), the HUD's guiding step sent, when the destination was reached,
@@ -2486,7 +2489,7 @@ int main(int argc, char** argv) {
                 // HUD's plane also when its speed sign or alert changes (decoder.speedlimit's word both / hud): drawn
                 // after the arrow, as the plane is only cleared as a whole
                 const bool arrow = big != drawn || ang != drawnAngle || n.exits != drawnExits || exitNumber != drawnExit || kind != drawnKind ||
-                                   n.cam != drawnCam || (camera && n.avg != drawnAvg);
+                                   n.cam != drawnCam || (camera && (n.avg != drawnAvg || n.colour != drawnColour));
                 const int hl = where & kSpeedHud ? n.speedLimit : 0; const bool ha = (where & kSpeedHud) && n.alert;
                 if (arrow || (g_hudDev && !g_hudBitmaps && (hl != hudLimit || ha != hudAlert))) {
                     if (arrow) {
@@ -2501,7 +2504,7 @@ int main(int argc, char** argv) {
                             visible(kSymbol, false); visible(kGvArrow, false);
                             clearInst(kDraw);
                             colour(kDraw, kArrow); lineWidth(kDraw, kLine);
-                            if (camera) { camSign(n.cam, n.avg, false); printf("[cluster] speed camera %d, average %d\n", n.cam, n.avg); }
+                            if (camera) { camSign(n.cam, n.avg, false, n.colour); printf("[cluster] speed camera %d, average %d\n", n.cam, n.avg); }
                         }
                     }
                     // the HUD: BMW's HUD views, drawn while its plane is hidden, as the HUD shows each polygon as it comes
@@ -2513,7 +2516,7 @@ int main(int argc, char** argv) {
                             if (drawnKind != gv::kFar) { visible(kGvArrow, false); clearInst(kGvArrow); }
                             visible(kDraw, false);
                             if (!unknown) gvDraw(kDraw, gvCompass(g_gv[1]));   // BMW's arrow at the HUD's size
-                            else { visible(kSymbol, false); clearInst(kDraw); colour(kDraw, kArrow); if (camera) camSign(n.cam, n.avg, true); }
+                            else { visible(kSymbol, false); clearInst(kDraw); colour(kDraw, kArrow); if (camera) camSign(n.cam, n.avg, true, n.colour); }
                             visible(kDraw, true);
                             if (arrow && !unknown) gvSymbol(g_gv[1], big, n.hasAngle, n.angle);
                         }
@@ -2523,7 +2526,7 @@ int main(int argc, char** argv) {
                         hudLimit = hl; hudAlert = ha;
                     }
                     drawn = big; drawnAngle = ang; drawnExits = n.exits; drawnExit = exitNumber; drawnKind = kind;
-                    drawnCam = n.cam; drawnAvg = n.avg;
+                    drawnCam = n.cam; drawnAvg = n.avg; drawnColour = n.colour;
                 }
                 // with BMW's shapes, the HUD's guiding step as BMW's controller sends it (behaviour doc 4: 0x850822a,
                 // 0x85020dc): 2 in PREPARE, 3 from MAIN, at each new manoeuvre or change of step. Not BMW's 1 before PREPARE:

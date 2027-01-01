@@ -792,6 +792,7 @@ bool Hud6waDisplay::farLanesDue(const NavView& v, Picture& pic) const {
 }
 
 #ifdef HUD264
+static int s_menuShown = 0;    // the HUD menu's version the picture was drawn with
 static int s_limitShown = 0;   // the limit whose sign the picture on the HUD carries (0 = none); one display per process
 
 // Inside a section the average stands in the street text (cam_panel.hpp).
@@ -895,6 +896,7 @@ bool Hud6waDisplay::sameManeuver(const NavView& v, double) {
 #ifdef HUD264
     {
         const int lim = g_hud264LimitKmh;
+        if (s_menuShown != hudMenu().version) { s_menuShown = hudMenu().version; redraw_ = true; }
         if (g_hud264LimitKmh != s_limitShown) return true;                    // the limit sign came, changed or went
         if (limitSignDue(lim)) {                                 // the sign stands in for the picture: the view stays
             if (redraw_ || held_ || colourDue(lim) != colour_) return true;

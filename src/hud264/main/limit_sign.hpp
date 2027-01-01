@@ -28,6 +28,8 @@ inline int limitEnvInt(const char* name, int fallback) {
     return c && *c ? atoi(c) : fallback;
 }
 
+inline uint8_t signColour() { const int m = hudMenu().sign(); return (uint8_t)(m ? m : limitEnvInt("HUD264_LIMIT_COLOUR", 6)); }
+
 inline bool limitSignOn() { return limitEnvInt("HUD264_LIMIT_SIGN", 1) != 0; }
 
 // g_hud264LimitKmh == kCameraIcon: no number, a speed-camera picture in the BMW navigation's style (user 2026-12-13:
@@ -93,13 +95,13 @@ inline bool addLimitSign(int kmh, const hudterm::Rect& box, hudterm::Picture& pi
     const int d = w < h ? w : h;
     if (d < 24) return false;
     if (kmh == kCameraIcon) {
-        cameraIcon(box.x0 + w / 2, box.y0 + h / 2, d, (uint8_t)limitEnvInt("HUD264_LIMIT_COLOUR", 6), pic);
+        cameraIcon(box.x0 + w / 2, box.y0 + h / 2, d, signColour(), pic);
         return true;
     }
     const int r = d / 2 - 1;                         // 46 px box: radius 22
     const int ring = r / 5 > 3 ? r / 5 : 3;          // 4 px at radius 22
     const int cx = box.x0 + w / 2, cy = box.y0 + h / 2;
-    const uint8_t colour = (uint8_t)limitEnvInt("HUD264_LIMIT_COLOUR", 6);
+    const uint8_t colour = signColour();
     const uint8_t ink = (uint8_t)limitEnvInt("HUD264_LIMIT_INK", colour);
     limitDisc(cx, cy, r, colour, pic);
     limitDisc(cx, cy, r - ring, hudterm::kCut, pic);
